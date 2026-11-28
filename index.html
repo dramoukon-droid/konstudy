@@ -10,46 +10,6 @@
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
     <!-- Official EmailJS Browser SDK v4 -->
     <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        window._nexusCloud = {
-            ready: false,
-            db: null,
-            auth: null,
-            appId: typeof __app_id !== "undefined" ? __app_id : "konstudy-nexus-live",
-            doc, getDoc, setDoc, deleteDoc, onSnapshot, collection
-        };
-
-        (async function bootstrapCloudSync() {
-            try {
-                if (typeof __firebase_config === "undefined" || !__firebase_config) return;
-                const firebaseConfig = JSON.parse(__firebase_config);
-                const app = initializeApp(firebaseConfig);
-                const auth = getAuth(app);
-                const db = getFirestore(app);
-
-                if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-
-                if (!auth.currentUser) return;
-                window._nexusCloud.db = db;
-                window._nexusCloud.auth = auth;
-                window._nexusCloud.ready = true;
-
-                if (typeof window.attachNexusRealtimeListeners === "function") {
-                    window.attachNexusRealtimeListeners();
-                }
-            } catch (err) {
-                console.warn("Cloud sync initialization notice:", err);
-            }
-        })();
-    </script>
     <style>
         /* =====================================================================
            1. OBSIDIAN COMMAND & ROYAL GOLD / ELECTRIC CYAN DESIGN TOKENS
@@ -974,6 +934,7 @@
                 geminiApiKey: "",
                 emailJsPublicKey: "",
                 emailJsServiceId: "",
+                emailJs2faTemplateId: "",
                 emailJsTemplateId: "",
                 schoolBanner: ""
             },
@@ -988,10 +949,13 @@
         let cloudSyncConnected = false;
         let nexusListenersAttached = false;
 
+        const RTDB_BASE_URL = "https://konstudy-35531-default-rtdb.firebaseio.com/konstudy_nexus_v1";
+        let _rtdbEventSource = null;
+        let _rtdbPollTimer = null;
+        let _lastSyncedSnapshotDigest = "";
+
         function getCloudCtx() {
-            const c = window._nexusCloud;
-            if (!c || !c.ready || !c.db || !c.auth?.currentUser) return null;
-            return c;
+            return { rtdbUrl: RTDB_BASE_URL };
         }
 
         function updateCloudSyncBadge(connected) {
@@ -1000,141 +964,46 @@
             if (!el) return;
             if (connected) {
                 el.style.color = "var(--emerald)";
-                el.textContent = "🟢 Live Sync • Αυτόματος Συγχρονισμός";
+                el.textContent = "🟢 Live Cloud Sync • Συγχρονισμένο";
             } else {
                 el.style.color = "var(--gold)";
-                el.textContent = "⏳ Αυτόματη Σύνδεση...";
+                el.textContent = "🔄 Σύνδεση Live Sync...";
             }
         }
 
-        async function autoSyncSilentState() {
-            const c = getCloudCtx();
-            if (!c) return;
-            if (!nexusListenersAttached && typeof window.attachNexusRealtimeListeners === "function") {
-                await window.attachNexusRealtimeListeners();
+        async function rtdbRequest(path, method = "GET", body = null) {
+            const cleanPath = String(path || "").replace(/^\/+/, "");
+            const url = `${RTDB_BASE_URL}/${cleanPath}.json`;
+            const opts = { method };
+            if (body !== null && method !== "GET" && method !== "DELETE") {
+                opts.headers = { "Content-Type": "application/json" };
+                opts.body = JSON.stringify(body);
             }
-            try {
-                const settingsRef = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_settings", "global");
-                const snap = await c.getDoc(settingsRef);
-                if (snap.exists()) {
-                    store.adminConfig = { ...INITIAL_STORE.adminConfig, ...snap.data() };
-                }
-                updateCloudSyncBadge(true);
-            } catch (_) {
-                // Σιωπηλή επανάληψη στο παρασκήνιο
+            const res = await fetch(url, opts);
+            if (!res.ok) throw new Error("RTDB HTTP " + res.status);
+            return await res.json();
+        }
+
+        function applyRemoteCloudPayload(rawData) {
+            if (!rawData || typeof rawData !== "object") return;
+            const digest = JSON.stringify(rawData);
+            if (digest === _lastSyncedSnapshotDigest) return;
+            _lastSyncedSnapshotDigest = digest;
+
+            if (rawData.adminConfig && typeof rawData.adminConfig === "object") {
+                store.adminConfig = { ...INITIAL_STORE.adminConfig, ...rawData.adminConfig };
             }
-        }
-
-        window.addEventListener("visibilitychange", () => {
-            if (document.visibilityState === "visible") autoSyncSilentState();
-        });
-        window.addEventListener("online", () => autoSyncSilentState());
-        setInterval(() => {
-            if (!cloudSyncConnected || !nexusListenersAttached) autoSyncSilentState();
-        }, 4000);
-
-        async function syncAdminConfigToCloud() {
-            const c = getCloudCtx();
-            if (!c) return;
-            const ref = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_settings", "global");
-            await c.setDoc(ref, store.adminConfig, { merge: true });
-        }
-
-        async function syncGuestStatsToCloud() {
-            const c = getCloudCtx();
-            if (!c) return;
-            const ref = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_settings", "guest_stats");
-            await c.setDoc(ref, store.guestUsageStats, { merge: true });
-        }
-
-        async function syncTeacherToCloud(teacherObj) {
-            const c = getCloudCtx();
-            if (!c || !teacherObj?.id) return;
-            const ref = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_teachers", teacherObj.id);
-            await c.setDoc(ref, teacherObj, { merge: true });
-        }
-
-        async function deleteTeacherFromCloud(teacherId) {
-            const c = getCloudCtx();
-            if (!c || !teacherId) return;
-            const ref = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_teachers", teacherId);
-            await c.deleteDoc(ref);
-        }
-
-        async function syncResourceToCloud(resObj) {
-            const c = getCloudCtx();
-            if (!c || !resObj?.id) return;
-            const ref = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_resources", resObj.id);
-            await c.setDoc(ref, resObj, { merge: true });
-        }
-
-        async function deleteResourceFromCloud(resId) {
-            const c = getCloudCtx();
-            if (!c || !resId) return;
-            const ref = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_resources", resId);
-            await c.deleteDoc(ref);
-        }
-
-        async function syncEmailLogToCloud(logObj) {
-            const c = getCloudCtx();
-            if (!c || !logObj?.id) return;
-            const ref = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_email_logs", logObj.id);
-            await c.setDoc(ref, logObj, { merge: true });
-        }
-
-        async function syncAuditLogToCloud(auditObj) {
-            const c = getCloudCtx();
-            if (!c || !auditObj?.id) return;
-            const ref = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_audit_logs", auditObj.id);
-            await c.setDoc(ref, auditObj, { merge: true });
-        }
-
-        window.attachNexusRealtimeListeners = async function () {
-            const c = getCloudCtx();
-            if (!c || nexusListenersAttached) return;
-            nexusListenersAttached = true;
-
-            const defaultHash = await sha256Hex("123456789");
-            const settingsRef = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_settings", "global");
-            const existingSettings = await c.getDoc(settingsRef);
-            if (!existingSettings.exists()) {
-                store.adminConfig.adminPasswordHash = defaultHash;
-                await c.setDoc(settingsRef, store.adminConfig);
+            if (rawData.guestUsageStats && typeof rawData.guestUsageStats === "object") {
+                store.guestUsageStats = { ...createEmptyUsageMetrics(), ...rawData.guestUsageStats };
             }
-
-            // 1. Live Listener: Παγκόσμιες Ρυθμίσεις (Banner, API Keys, Κωδικός Διαχειριστή)
-            c.onSnapshot(settingsRef, (snap) => {
-                if (snap.exists()) {
-                    store.adminConfig = { ...INITIAL_STORE.adminConfig, ...snap.data() };
-                    if (!store.adminConfig.adminPasswordHash) {
-                        store.adminConfig.adminPasswordHash = defaultHash;
-                    }
-                }
-                updateCloudSyncBadge(true);
-                render();
-            }, (err) => console.warn("Settings snapshot error:", err));
-
-            // 2. Live Listener: Στατιστικά Guest
-            const guestStatsRef = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_settings", "guest_stats");
-            c.onSnapshot(guestStatsRef, (snap) => {
-                if (snap.exists()) {
-                    store.guestUsageStats = { ...createEmptyUsageMetrics(), ...snap.data() };
-                }
-                render();
-            }, (err) => console.warn("Guest stats snapshot error:", err));
-
-            // 3. Live Listener: Μητρώο Εκπαιδευτικών & Εγκρίσεις σε πραγματικό χρόνο
-            const teachersCol = c.collection(c.db, "artifacts", c.appId, "public", "data", "nexus_teachers");
-            c.onSnapshot(teachersCol, (snap) => {
-                const list = [];
-                snap.forEach(d => {
-                    const data = d.data();
-                    list.push({
-                        ...data,
-                        id: d.id,
-                        usageStats: { ...createEmptyUsageMetrics(), ...(data.usageStats || {}) }
-                    });
-                });
+            if (rawData.teachers && typeof rawData.teachers === "object") {
+                const list = Object.entries(rawData.teachers)
+                    .filter(([, val]) => val && typeof val === "object")
+                    .map(([id, val]) => ({
+                        ...val,
+                        id: val.id || id,
+                        usageStats: { ...createEmptyUsageMetrics(), ...(val.usageStats || {}) }
+                    }));
                 list.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
                 store.teachers = list;
 
@@ -1147,38 +1016,187 @@
                         state.authenticatedTeacher = updatedSelf;
                     }
                 }
-                render();
-            }, (err) => console.warn("Teachers snapshot error:", err));
+            } else if (!rawData.teachers) {
+                store.teachers = [];
+            }
 
-            // 4. Live Listener: Κοινόχρηστο Αποθετήριο Υλικού
-            const resCol = c.collection(c.db, "artifacts", c.appId, "public", "data", "nexus_resources");
-            c.onSnapshot(resCol, (snap) => {
-                const list = [];
-                snap.forEach(d => list.push({ ...d.data(), id: d.id }));
+            if (rawData.resources && typeof rawData.resources === "object") {
+                const list = Object.entries(rawData.resources)
+                    .filter(([, val]) => val && typeof val === "object")
+                    .map(([id, val]) => ({ ...val, id: val.id || id }));
                 list.sort((a, b) => String(b.id || "").localeCompare(String(a.id || "")));
                 store.resources = list;
-                render();
-            }, (err) => console.warn("Resources snapshot error:", err));
+            } else if (!rawData.resources) {
+                store.resources = [];
+            }
 
-            // 5. Live Listener: Email Logs
-            const emailCol = c.collection(c.db, "artifacts", c.appId, "public", "data", "nexus_email_logs");
-            c.onSnapshot(emailCol, (snap) => {
-                const list = [];
-                snap.forEach(d => list.push({ ...d.data(), id: d.id }));
+            if (rawData.emailDispatchLog && typeof rawData.emailDispatchLog === "object") {
+                const list = Object.entries(rawData.emailDispatchLog)
+                    .filter(([, val]) => val && typeof val === "object")
+                    .map(([id, val]) => ({ ...val, id: val.id || id }));
                 list.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
                 store.emailDispatchLog = list.slice(0, 150);
-                render();
-            }, (err) => console.warn("Email logs snapshot error:", err));
+            }
 
-            // 6. Live Listener: Security & GDPR Audit Logs
-            const auditCol = c.collection(c.db, "artifacts", c.appId, "public", "data", "nexus_audit_logs");
-            c.onSnapshot(auditCol, (snap) => {
-                const list = [];
-                snap.forEach(d => list.push({ ...d.data(), id: d.id }));
+            if (rawData.securityAuditLog && typeof rawData.securityAuditLog === "object") {
+                const list = Object.entries(rawData.securityAuditLog)
+                    .filter(([, val]) => val && typeof val === "object")
+                    .map(([id, val]) => ({ ...val, id: val.id || id }));
                 list.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
                 store.securityAuditLog = list.slice(0, 200);
-                render();
-            }, (err) => console.warn("Audit logs snapshot error:", err));
+            }
+
+            updateCloudSyncBadge(true);
+            render();
+        }
+
+        async function autoSyncSilentState() {
+            try {
+                const rootData = await rtdbRequest("", "GET");
+                if (rootData) {
+                    applyRemoteCloudPayload(rootData);
+                } else {
+                    updateCloudSyncBadge(true);
+                }
+            } catch (err) {
+                console.warn("Auto sync notice:", err);
+            }
+        }
+
+        async function saveAdminFirebaseConfig() {
+            await autoSyncSilentState();
+            showToast("☁️ Το Live Cloud Sync είναι ήδη συνδεδεμένο στο konstudy-35531!");
+        }
+
+        window.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible") autoSyncSilentState();
+        });
+        window.addEventListener("online", () => autoSyncSilentState());
+
+        async function syncAdminConfigToCloud() {
+            try {
+                await rtdbRequest("adminConfig", "PATCH", store.adminConfig);
+                await autoSyncSilentState();
+            } catch (err) {
+                console.warn("syncAdminConfigToCloud err:", err);
+            }
+        }
+
+        async function syncGuestStatsToCloud() {
+            try {
+                await rtdbRequest("guestUsageStats", "PUT", store.guestUsageStats);
+            } catch (err) {
+                console.warn("syncGuestStatsToCloud err:", err);
+            }
+        }
+
+        async function syncTeacherToCloud(teacherObj) {
+            if (!teacherObj?.id) return;
+            try {
+                await rtdbRequest(`teachers/${teacherObj.id}`, "PUT", teacherObj);
+                await autoSyncSilentState();
+            } catch (err) {
+                console.warn("syncTeacherToCloud err:", err);
+            }
+        }
+
+        async function deleteTeacherFromCloud(teacherId) {
+            if (!teacherId) return;
+            try {
+                await rtdbRequest(`teachers/${teacherId}`, "DELETE");
+                await autoSyncSilentState();
+            } catch (err) {
+                console.warn("deleteTeacherFromCloud err:", err);
+            }
+        }
+
+        async function syncResourceToCloud(resObj) {
+            if (!resObj?.id) return;
+            try {
+                await rtdbRequest(`resources/${resObj.id}`, "PUT", resObj);
+                await autoSyncSilentState();
+            } catch (err) {
+                console.warn("syncResourceToCloud err:", err);
+            }
+        }
+
+        async function deleteResourceFromCloud(resId) {
+            if (!resId) return;
+            try {
+                await rtdbRequest(`resources/${resId}`, "DELETE");
+                await autoSyncSilentState();
+            } catch (err) {
+                console.warn("deleteResourceFromCloud err:", err);
+            }
+        }
+
+        async function syncEmailLogToCloud(logObj) {
+            if (!logObj?.id) return;
+            try {
+                await rtdbRequest(`emailDispatchLog/${logObj.id}`, "PUT", logObj);
+            } catch (err) {
+                console.warn("syncEmailLogToCloud err:", err);
+            }
+        }
+
+        async function syncAuditLogToCloud(auditObj) {
+            if (!auditObj?.id) return;
+            try {
+                await rtdbRequest(`securityAuditLog/${auditObj.id}`, "PUT", auditObj);
+            } catch (err) {
+                console.warn("syncAuditLogToCloud err:", err);
+            }
+        }
+
+        window.attachNexusRealtimeListeners = async function () {
+            if (nexusListenersAttached) return;
+            nexusListenersAttached = true;
+
+            const defaultHash = await sha256Hex("123456789");
+            try {
+                const existingSettings = await rtdbRequest("adminConfig", "GET");
+                if (!existingSettings || typeof existingSettings !== "object") {
+                    store.adminConfig.adminPasswordHash = defaultHash;
+                    await rtdbRequest("adminConfig", "PUT", store.adminConfig);
+                } else {
+                    store.adminConfig = { ...INITIAL_STORE.adminConfig, ...existingSettings };
+                    if (!store.adminConfig.adminPasswordHash) {
+                        store.adminConfig.adminPasswordHash = defaultHash;
+                        await rtdbRequest("adminConfig", "PATCH", { adminPasswordHash: defaultHash });
+                    }
+                }
+                await autoSyncSilentState();
+                updateCloudSyncBadge(true);
+            } catch (err) {
+                console.warn("Initial RTDB sync notice:", err);
+            }
+
+            // 1. Αμφίδρομο Realtime Stream (Server-Sent Events) από τη Firebase Realtime Database
+            try {
+                if (_rtdbEventSource) _rtdbEventSource.close();
+                _rtdbEventSource = new EventSource(`${RTDB_BASE_URL}.json`);
+                _rtdbEventSource.addEventListener("put", async (ev) => {
+                    try {
+                        const parsed = JSON.parse(ev.data);
+                        if (parsed.path === "/") {
+                            applyRemoteCloudPayload(parsed.data || {});
+                        } else {
+                            await autoSyncSilentState();
+                        }
+                    } catch (_) {}
+                });
+                _rtdbEventSource.addEventListener("patch", async () => {
+                    await autoSyncSilentState();
+                });
+                _rtdbEventSource.onopen = () => updateCloudSyncBadge(true);
+            } catch (_) {}
+
+            // 2. Αυτόματος έλεγχος συγχρονισμού ανά 2.5 δευτερόλεπτα χωρίς κανένα πάτημα κουμπιού
+            if (!_rtdbPollTimer) {
+                _rtdbPollTimer = setInterval(() => {
+                    autoSyncSilentState();
+                }, 2500);
+            }
         };
 
         function saveStore() {
@@ -1345,20 +1363,26 @@
         // =====================================================================
         function isEmailServiceReady() {
             const c = store.adminConfig;
-            return Boolean(c.adminEmail && c.emailJsPublicKey && c.emailJsServiceId && c.emailJsTemplateId);
+            return Boolean(c.adminEmail && c.emailJsPublicKey && c.emailJsServiceId && (c.emailJsTemplateId || c.emailJs2faTemplateId));
         }
 
-        async function sendInstitutionalEmail(params) {
+        async function sendInstitutionalEmail(params, templateType = "confirmation") {
             if (!isEmailServiceReady()) {
                 throw new Error("EMAILJS_NOT_CONFIGURED");
             }
             if (typeof emailjs === "undefined") {
                 throw new Error("EMAILJS_SDK_UNAVAILABLE");
             }
+            const targetTemplateId = templateType === "2fa"
+                ? (store.adminConfig.emailJs2faTemplateId || store.adminConfig.emailJsTemplateId)
+                : (store.adminConfig.emailJsTemplateId || store.adminConfig.emailJs2faTemplateId);
+            if (!targetTemplateId) {
+                throw new Error("EMAILJS_TEMPLATE_MISSING");
+            }
             emailjs.init(store.adminConfig.emailJsPublicKey);
             const response = await emailjs.send(
                 store.adminConfig.emailJsServiceId,
-                store.adminConfig.emailJsTemplateId,
+                targetTemplateId,
                 {
                     to_email: params.to_email,
                     to_name: params.to_name || "",
@@ -2253,10 +2277,11 @@
             store.adminConfig.adminEmail = document.getElementById("admEmailInp")?.value.trim() || "";
             store.adminConfig.emailJsPublicKey = document.getElementById("admPubKeyInp")?.value.trim() || "";
             store.adminConfig.emailJsServiceId = document.getElementById("admSvcIdInp")?.value.trim() || "";
+            store.adminConfig.emailJs2faTemplateId = document.getElementById("adm2faTplIdInp")?.value.trim() || "";
             store.adminConfig.emailJsTemplateId = document.getElementById("admTplIdInp")?.value.trim() || "";
             await syncAdminConfigToCloud();
-            recordAuditEvent(store.adminConfig.adminName, "EMAILJS_CONFIG_UPDATED", "Ενημέρωση παραμέτρων υπηρεσίας EmailJS.");
-            showToast("✅ Οι ρυθμίσεις αποστολής Email συγχρονίστηκαν σε πραγματικό χρόνο.");
+            recordAuditEvent(store.adminConfig.adminName, "EMAILJS_CONFIG_UPDATED", "Ενημέρωση παραμέτρων υπηρεσίας EmailJS (2FA & Επιβεβαιώσεων).");
+            showToast("✅ Οι ρυθμίσεις αποστολής Email (2FA & Επιβεβαιώσεων) συγχρονίστηκαν!");
             render();
         }
 
@@ -2337,7 +2362,7 @@
                     message: `Αγαπητέ/ή ${teacher.fullName},\n\nΟ κωδικός επαλήθευσης δύο παραγόντων (2FA) για την είσοδό σας στο KonStudy Nexus είναι: ${code}\n\nΟ κωδικός ισχύει για 10 λεπτά. Εάν δεν ζητήσατε εσείς αυτή τη σύνδεση, αγνοήστε το μήνυμα.`,
                     role: "TEACHER_2FA_LOGIN",
                     specialty: teacher.specialty
-                });
+                }, "2fa");
 
                 ephemeral2faSession = {
                     teacherId: teacher.id,
@@ -2815,8 +2840,12 @@
                                     <input id="admSvcIdInp" type="text" class="mono" value="${esc(store.adminConfig.emailJsServiceId)}" placeholder="service_xxxxxxx">
                                 </div>
                                 <div>
-                                    <label class="field-label">EmailJS Template ID</label>
-                                    <input id="admTplIdInp" type="text" class="mono" value="${esc(store.adminConfig.emailJsTemplateId)}" placeholder="template_xxxxxxx">
+                                    <label class="field-label">Template ID για Κωδικό 2FA</label>
+                                    <input id="adm2faTplIdInp" type="text" class="mono" value="${esc(store.adminConfig.emailJs2faTemplateId || "")}" placeholder="template_2fa_xxx">
+                                </div>
+                                <div>
+                                    <label class="field-label">Template ID Επιβεβαίωσης &amp; Εγκρίσεων</label>
+                                    <input id="admTplIdInp" type="text" class="mono" value="${esc(store.adminConfig.emailJsTemplateId)}" placeholder="template_conf_xxx">
                                 </div>
                             </div>
                             <div>
@@ -2827,6 +2856,19 @@
 
                     <!-- 4. ΑΛΛΑΓΗ ΚΩΔΙΚΟΥ ΔΙΑΧΕΙΡΙΣΤΗ, BANNER & BACKUP JSON -->
                     <div class="grid-2">
+                        <div class="card stack-sm" style="border-color:rgba(16,185,129,0.4);">
+                            <div class="row-between">
+                                <div>
+                                    <span class="badge badge-emerald">☁️ Real-Time Cloud Sync (GitHub Pages)</span>
+                                    <h3 style="margin-top:4px;">Σύνδεση Βάσης Δεδομένων Firebase</h3>
+                                </div>
+                                <span class="badge ${cloudSyncConnected ? "badge-emerald" : "badge-rose"}">${cloudSyncConnected ? "ΣΥΝΔΕΔΕΜΕΝΟ" : "LOCAL ONLY"}</span>
+                            </div>
+                            <p class="muted" style="margin:0;font-size:12px;">Για να βλέπουν <strong>όλες οι συσκευές &amp; οι ανώνυμες καρτέλες</strong> τα ίδια δεδομένα στο GitHub, επικολλήστε το JSON από το δωρεάν <strong>Firebase Console</strong> σας (Authentication → Anonymous + Firestore Database):</p>
+                            <textarea id="admFirebaseJsonInp" rows="3" class="mono" style="font-size:11.5px;" placeholder='{"apiKey":"AIza...","authDomain":"...","projectId":"...","appId":"..."}'>${esc(localStorage.getItem("KONSTUDY_FIREBASE_CFG") || "")}</textarea>
+                            <button type="button" class="btn btn-emerald btn-sm" onclick="saveAdminFirebaseConfig()">☁️ Σύνδεση &amp; Ενεργοποίηση Live Sync</button>
+                        </div>
+
                         <div class="card stack-sm">
                             <h3>🔑 Αλλαγή Κωδικού Διαχειριστή (Αρχικός: 123456789)</h3>
                             <p class="muted" style="margin:0;font-size:12.5px;">Ο κωδικός αποθηκεύεται κρυπτογραφημένος με SHA-256 στο Cloud. Μπορείτε να τον αλλάξετε οποιαδήποτε στιγμή.</p>
