@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+
 <html lang="el" data-theme="dark">
 <head>
     <meta charset="UTF-8">
@@ -10,6 +10,46 @@
     <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet">
     <!-- Official EmailJS Browser SDK v4 -->
     <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        window._nexusCloud = {
+            ready: false,
+            db: null,
+            auth: null,
+            appId: typeof __app_id !== "undefined" ? __app_id : "konstudy-nexus-live",
+            doc, getDoc, setDoc, deleteDoc, onSnapshot, collection
+        };
+
+        (async function bootstrapCloudSync() {
+            try {
+                if (typeof __firebase_config === "undefined" || !__firebase_config) return;
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                const auth = getAuth(app);
+                const db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                if (!auth.currentUser) return;
+                window._nexusCloud.db = db;
+                window._nexusCloud.auth = auth;
+                window._nexusCloud.ready = true;
+
+                if (typeof window.attachNexusRealtimeListeners === "function") {
+                    window.attachNexusRealtimeListeners();
+                }
+            } catch (err) {
+                console.warn("Cloud sync initialization notice:", err);
+            }
+        })();
+    </script>
     <style>
         /* =====================================================================
            1. OBSIDIAN COMMAND & ROYAL GOLD / ELECTRIC CYAN DESIGN TOKENS
@@ -830,6 +870,10 @@
                         <span id="telemetryPulseDot" class="pulse-dot"></span>
                         <span id="telemetryBellText">Σχολικό Πρόγραμμα Λυκείου</span>
                     </div>
+                    <div class="telemetry-pill" title="Κατάσταση Συγχρονισμού Πραγματικού Χρόνου">
+                    <div class="telemetry-pill" title="Αυτόματος Συγχρονισμός Πραγματικού Χρόνου">
+                        <span id="cloudSyncBadge" style="font-size:11.5px;font-weight:700;color:var(--cyan);">☁️ Αυτόματος Live Sync...</span>
+                    </div>
                     <button type="button" class="btn btn-sm" onclick="openCommandPalette()">
                         <span>🔍 Αναζήτηση...</span>
                         <span class="mono muted" style="font-size:11px;">⌘K</span>
@@ -891,89 +935,8 @@
 
     <script>
         // =====================================================================
-        // 1. ALL 41 OFFICIAL GREEK LYCEUM COURSES (VERIFIED EBOOKS.EDU.GR)
+        // 3. REAL-TIME CLOUD SYNC STORE (SHARED ACROSS ALL USERS & DEVICES)
         // =====================================================================
-        const OFFICIAL_COURSES = [
-            // Α' Λυκείου (13 μαθήματα)
-            { id: "a_alg", grade: "Α' Λυκείου", title: "Άλγεβρα Α' Λυκείου", category: "Θετικές Επιστήμες", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2027", units: ["Κεφ. 1: Οι πραγματικοί αριθμοί", "Κεφ. 2: Εξισώσεις 1ου & 2ου βαθμού", "Κεφ. 3: Ανισώσεις", "Κεφ. 4: Συναρτήσεις & Γραφικές παραστάσεις"], sos: "Ταυτότητα √(x²) = |x|, διερεύνηση εξίσωσης 2ου βαθμού με παράμετρο και ανισώσεις 2ου βαθμού." },
-            { id: "a_geom", grade: "Α' Λυκείου", title: "Γεωμετρία Α' Λυκείου", category: "Θετικές Επιστήμες", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2028", units: ["Κεφ. 1: Βασικές γεωμετρικές έννοιες", "Κεφ. 2: Τρίγωνα & Ισότητα τριγώνων", "Κεφ. 3: Παράλληλες ευθείες", "Κεφ. 4: Παραλληλόγραμμα & Ειδικά τετράπλευρα"], sos: "Κριτήρια ισότητας τριγώνων (Π-Γ-Π, Γ-Π-Γ, Π-Π-Π) και ιδιότητες παραλληλογράμμων." },
-            { id: "a_phys", grade: "Α' Λυκείου", title: "Φυσική Α' Λυκείου", category: "Θετικές Επιστήμες", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2032", units: ["Κεφ. 1: Ευθύγραμμη κίνηση (ΕΟΚ & ΕΟΜΚ)", "Κεφ. 2: Δυναμική — Νόμοι Νεύτωνα", "Κεφ. 3: Ελεύθερη πτώση", "Κεφ. 4: Διατήρηση Μηχανικής Ενέργειας"], sos: "Διαγράμματα u-t και x-t, 2ος Νόμος Νεύτωνα ΣF = m·a και Θ.Μ.Κ.Ε." },
-            { id: "a_chem", grade: "Α' Λυκείου", title: "Χημεία Α' Λυκείου", category: "Θετικές Επιστήμες", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2033", units: ["Κεφ. 1: Δομή ατόμου", "Κεφ. 2: Περιοδικός Πίνακας & Χημικοί Δεσμοί", "Κεφ. 3: Οξέα, Βάσεις, Άλατα", "Κεφ. 4: Στοιχειομετρία & Διαλύματα"], sos: "Υπολογισμός μοριακότητας C = n/V, αραίωση διαλυμάτων και αριθμοί οξείδωσης." },
-            { id: "a_bio", grade: "Α' Λυκείου", title: "Βιολογία Α' Λυκείου", category: "Θετικές Επιστήμες", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2020", units: ["Κεφ. 1: Από το κύτταρο στον οργανισμό", "Κεφ. 2: Κυκλοφορικό σύστημα", "Κεφ. 3: Νευρικό σύστημα & Αισθητήρια", "Κεφ. 4: Αναπαραγωγικό σύστημα"], sos: "Δομή νευρώνα, νευρική σύναψη, αντανακλαστικό τόξο και λειτουργία καρδιάς." },
-            { id: "a_anc", grade: "Α' Λυκείου", title: "Αρχαία Ελληνικά (Ξενοφώντος Ελληνικά & Θουκυδίδης) Α'", category: "Ανθρωπιστικές Σπουδές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2019", units: ["Ξενοφώντος Ελληνικά", "Θουκυδίδου Ιστορίαι", "Γραμματική & Συντακτικό Α' Λυκείου"], sos: "Χρονική, αιτιολογική και υποθετική μετοχή, συντακτική αναγνώριση όρων πρότασης." },
-            { id: "a_mod", grade: "Α' Λυκείου", title: "Νέα Ελληνική Γλώσσα Α' Λυκείου", category: "Ανθρωπιστικές Σπουδές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2029", units: ["Γλώσσα & Επικοινωνία", "Νέοι & ΜΜΕ", "Περίληψη & Παραγωγή Λόγου"], sos: "Δομή παραγράφου (θεματική περίοδος, σχόλια, κατακλείδα) & τρόποι πειθούς." },
-            { id: "a_lit", grade: "Α' Λυκείου", title: "Νέα Ελληνική Λογοτεχνία Α' Λυκείου", category: "Ανθρωπιστικές Σπουδές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2026", units: ["Κείμενα Νεοελληνικής Λογοτεχνίας Α'", "Αφηγηματικοί Τρόποι & Οπτική Γωνία", "Ερμηνευτικό Σχόλιο"], sos: "Αφηγηματικές τεχνικές, εκφραστικά μέσα και ερμηνευτική προσέγγιση λογοτεχνικού κειμένου." },
-            { id: "a_hist", grade: "Α' Λυκείου", title: "Ιστορία (Αρχαίος Κόσμος) Α' Λυκείου", category: "Ανθρωπιστικές Σπουδές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2024", units: ["Πολιτισμοί Ανατολής", "Αρχαία Ελλάδα", "Ελληνιστικοί Χρόνοι", "Ρωμαϊκός Κόσμος"], sos: "Μεταρρυθμίσεις Σόλωνα & Κλεισθένη και ο πολιτισμός των Ελληνιστικών χρόνων." },
-            { id: "a_pol", grade: "Α' Λυκείου", title: "Πολιτική Παιδεία Α' Λυκείου", category: "Κοινωνικές Επιστήμες", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2025", units: ["Κοινωνία & Πολίτης", "Δημοκρατία & Σύνταγμα", "Οικονομία & Ευρωπαϊκή Ένωση"], sos: "Διάκριση των τριών εξουσιών και θεμελιώδη συνταγματικά δικαιώματα." },
-            { id: "a_cs", grade: "Α' Λυκείου", title: "Εφαρμογές Πληροφορικής Α' Λυκείου", category: "Πληροφορική", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2031", units: ["Υλικό & Λογισμικό Η/Υ", "Δίκτυα Υπολογιστών", "Εισαγωγή στον Προγραμματισμό (Python)"], sos: "Δυαδικό σύστημα αρίθμησης, δομές επιλογής if/else και επανάληψης while/for." },
-            { id: "a_eng", grade: "Α' Λυκείου", title: "Αγγλικά Α' Λυκείου", category: "Ξένες Γλώσσες", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2014", units: ["Youth & Culture", "Science & Innovation", "Sustainability & Environment"], sos: "Conditionals Types 0-3, Passive Voice και παραγωγή δομημένου κειμένου (Essay)." },
-            { id: "a_rel", grade: "Α' Λυκείου", title: "Θρησκευτικά Α' Λυκείου", category: "Ανθρωπιστικές Σπουδές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2023", units: ["Αναζητώντας νόημα στη ζωή", "Πρόσωπο & Κοινότητα", "Διάλογος Θρησκειών & Πολιτισμών"], sos: "Οικουμενικές αξίες, ανθρώπινη αξιοπρέπεια και διαθρησκειακός διάλογος." },
-
-            // Β' Λυκείου (14 μαθήματα)
-            { id: "b_alg", grade: "Β' Λυκείου", title: "Άλγεβρα Β' Λυκείου", category: "Θετικές Επιστήμες", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2049", units: ["Κεφ. 1: Συστήματα εξισώσεων", "Κεφ. 2: Συναρτήσεις & Μονοτονία", "Κεφ. 3: Τριγωνομετρία", "Κεφ. 4: Πολυώνυμα & Πολυωνυμικές εξισώσεις"], sos: "Βασική τριγωνομετρική ταυτότητα ημ²x + συν²x = 1, σχήμα Horner και ταυτότητα Ευκλείδη." },
-            { id: "b_geom", grade: "Β' Λυκείου", title: "Γεωμετρία Β' Λυκείου", category: "Θετικές Επιστήμες", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2050", units: ["Κεφ. 1: Εγγεγραμμένα πολύγωνα & Κύκλος", "Κεφ. 2: Ομοιότητα τριγώνων", "Κεφ. 3: Μετρικές σχέσεις", "Κεφ. 4: Εμβαδά επίπεδων σχημάτων"], sos: "Θεώρημα Θαλή, Πυθαγόρειο, Νόμος Ημιτόνων & Νόμος Συνημιτόνων." },
-            { id: "b_math_p", grade: "Β' Λυκείου", title: "Μαθηματικά Προσανατολισμού Β'", category: "Προσανατολισμού", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2052", units: ["Κεφ. 1: Διανύσματα στο επίπεδο", "Κεφ. 2: Ευθεία στο επίπεδο", "Κεφ. 3: Κωνικές τομές (Κύκλος, Παραβολή)"], sos: "Εσωτερικό γινόμενο διανυσμάτων, εξίσωση ευθείας & εξίσωση κύκλου/παραβολής." },
-            { id: "b_phys_g", grade: "Β' Λυκείου", title: "Φυσική Γενικής Παιδείας Β'", category: "Θετικές Επιστήμες", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2055", units: ["Κεφ. 1: Ηλεκτροστατική (Νόμος Coulomb)", "Κεφ. 2: Συνεχές Ηλεκτρικό Ρεύμα", "Κεφ. 3: Φως & Οπτική", "Κεφ. 4: Ατομική & Πυρηνική Φυσική"], sos: "Νόμος του Ohm, συνδεσμολογία αντιστατών σε σειρά/παράλληλα και ηλεκτρική ισχύς." },
-            { id: "b_phys_p", grade: "Β' Λυκείου", title: "Φυσική Προσανατολισμού Β'", category: "Προσανατολισμού", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2056", units: ["Κεφ. 1: Οριζόντια βολή & Ομαλή κυκλική κίνηση", "Κεφ. 2: Ορμή & Κρούσεις", "Κεφ. 3: Θερμοδυναμική & Ιδανικά αέρια"], sos: "Αρχή Διατήρησης Ορμής (ΑΔΟ) στις κρούσεις & 1ος Θερμοδυναμικός Νόμος ΔU = Q - W." },
-            { id: "b_chem", grade: "Β' Λυκείου", title: "Χημεία Β' Λυκείου", category: "Θετικές Επιστήμες", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2057", units: ["Κεφ. 1: Εισαγωγή στην Οργανική Χημεία", "Κεφ. 2: Υδρογονάνθρακες", "Κεφ. 3: Αλκοόλες, Αλδεΰδες & Καρβοξυλικά Οξέα"], sos: "Ονοματολογία IUPAC, ισομέρεια και αντιδράσεις προσθήκης/καύσης υδρογονανθράκων." },
-            { id: "b_bio", grade: "Β' Λυκείου", title: "Βιολογία Β' Λυκείου", category: "Θετικές Επιστήμες", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2040", units: ["Κεφ. 1: Χημική σύσταση κυττάρου", "Κεφ. 2: Κυτταρικός μεταβολισμός & Ένζυμα", "Κεφ. 3: Κυτταρική διαίρεση (Μίτωση & Μείωση)"], sos: "Φωτοσύνθεση, κυτταρική αναπνοή (γλυκόλυση, κύκλος Krebs) & σύγκριση μίτωσης vs μείωσης." },
-            { id: "b_anc_g", grade: "Β' Λυκείου", title: "Αρχαία Ελληνικά Γενικής Παιδείας Β'", category: "Ανθρωπιστικές Σπουδές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2037", units: ["Πλάτωνος Πρωταγόρας", "Πλουτάρχου Βίοι Παράλληλοι", "Αρχαία Ελληνική Γραμματεία"], sos: "Ο μύθος του Προμηθέα και η διδακτότητα της πολιτικής αρετής." },
-            { id: "b_anc_p", grade: "Β' Λυκείου", title: "Αρχαία Ελληνικά Προσανατολισμού (Λυσίας & Αντιγόνη) Β'", category: "Προσανατολισμού", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2038", units: ["Λυσίου Υπέρ Μαντιθέου", "Σοφοκλέους Αντιγόνη", "Αδίδακτο Κείμενο & Γραμματική"], sos: "Αντιγόνη: η σύγκρουση θεϊκού και ανθρώπινου νόμου και η τραγική ειρωνεία." },
-            { id: "b_mod", grade: "Β' Λυκείου", title: "Νέα Ελληνική Γλώσσα Β' Λυκείου", category: "Ανθρωπιστικές Σπουδές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2053", units: ["Παιδεία & Νεολαία", "Τεχνολογία & Άνθρωπος", "Επιχειρηματολογία & Περίληψη"], sos: "Συνοχή και συνεκτικότητα κειμένου, είδη συλλογισμών και τρόποι ανάπτυξης παραγράφου." },
-            { id: "b_lit", grade: "Β' Λυκείου", title: "Νέα Ελληνική Λογοτεχνία Β' Λυκείου", category: "Ανθρωπιστικές Σπουδές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2048", units: ["Νεοελληνική Ποίηση & Πεζογραφία", "Συμβολισμός & Υπερρεαλισμός", "Ερμηνευτικό Σχόλιο"], sos: "Ποιητικά σύμβολα, γλωσσικές επιλογές και ερμηνευτική ανάλυση λογοτεχνικών κειμένων." },
-            { id: "b_hist", grade: "Β' Λυκείου", title: "Ιστορία Γενικής Παιδείας Β'", category: "Ανθρωπιστικές Σπουδές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2044", units: ["Βυζαντινή Αυτοκρατορία", "Διαφωτισμός & Γαλλική Επανάσταση", "Ελληνική Επανάσταση 1821"], sos: "Διακήρυξη Δικαιωμάτων του Ανθρώπου και του Πολίτη & Συντάγματα του Αγώνα." },
-            { id: "b_cs", grade: "Β' Λυκείου", title: "Εισαγωγή στις Αρχές της Επιστήμης των Η/Υ Β'", category: "Πληροφορική", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2043", units: ["Αρχιτεκτονική Υπολογιστών", "Αλγοριθμική & Προγραμματισμός", "Βάσεις Δεδομένων & Διαδίκτυο"], sos: "Λογικές πύλες, σχεδιασμός αλγορίθμων και βασικές έννοιες σχεσιακών βάσεων δεδομένων." },
-            { id: "b_eng", grade: "Β' Λυκείου", title: "Αγγλικά Β' Λυκείου", category: "Ξένες Γλώσσες", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2035", units: ["Global Citizenship", "Arts & Literature", "Ethics & Technology"], sos: "Reported Speech, Inversion, Modals & Discursive Essay." },
-
-            // Γ' Λυκείου (14 μαθήματα)
-            { id: "c_math", grade: "Γ' Λυκείου", title: "Μαθηματικά Προσανατολισμού Γ'", category: "Πανελλαδικές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2355", units: ["Κεφ. 1: Όρια & Συνέχεια (Θεώρημα Bolzano)", "Κεφ. 2: Διαφορικός Λογισμός (Rolle, ΘΜΤ, De l'Hospital)", "Κεφ. 3: Ολοκληρωτικός Λογισμός (Θ.Θ.Ο.Λ.)"], sos: "Θεώρημα Bolzano, ΘΜΤ, Μελέτη συνάρτησης (μονοτονία, ακρότατα, κυρτότητα) & εμβαδά με ολοκλήρωμα." },
-            { id: "c_math_g", grade: "Γ' Λυκείου", title: "Μαθηματικά Γενικής Παιδείας Γ'", category: "Γενικής Παιδείας", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2071", units: ["Κεφ. 1: Στατιστική", "Κεφ. 2: Πιθανότητες", "Κεφ. 3: Εφαρμογές Συναρτήσεων"], sos: "Μέτρα θέσης και διασποράς, δεσμευμένη πιθανότητα και ανεξάρτητα ενδεχόμενα." },
-            { id: "c_phys", grade: "Γ' Λυκείου", title: "Φυσική Προσανατολισμού Γ'", category: "Πανελλαδικές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2358", units: ["Κεφ. 1: Απλή Αρμονική Ταλάντωση (ΑΑΤ)", "Κεφ. 2: Μηχανικά Κύματα & Συμβολή", "Κεφ. 3: Μηχανική Στερεού Σώματος", "Κεφ. 4: Ηλεκτρομαγνητισμός (Faraday-Lenz)"], sos: "Διατήρηση Στροφορμής σε κρούσεις στερεού & Επαγωγή Faraday-Lenz με κινούμενους αγωγούς." },
-            { id: "c_chem", grade: "Γ' Λυκείου", title: "Χημεία Προσανατολισμού Γ'", category: "Πανελλαδικές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2359", units: ["Κεφ. 1: Δομή Ατόμου & Κβαντικοί Αριθμοί", "Κεφ. 2: Διαμοριακές Δυνάμεις & Ωσμωτική Πίεση", "Κεφ. 3: Χημική Ισορροπία", "Κεφ. 4: Οξέα, Βάσεις, pH & Ρυθμιστικά", "Κεφ. 5: Οργανική Χημεία"], sos: "Ρυθμιστικά διαλύματα, αρχή Le Chatelier & συνθετικά προβλήματα οργανικής." },
-            { id: "c_bio", grade: "Γ' Λυκείου", title: "Βιολογία Προσανατολισμού Γ'", category: "Πανελλαδικές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2064", units: ["Κεφ. 1: Γενετικό Υλικό (DNA - RNA)", "Κεφ. 2: Αντιγραφή, Μεταγραφή & Μετάφραση", "Κεφ. 4: Τεχνολογία Ανασυνδυασμένου DNA", "Κεφ. 5-6: Μενδελική Κληρονομικότητα & Μεταλλάξεις"], sos: "Οπερόνιο λακτόζης, κατασκευή γονιδιωματικής/cDNA βιβλιοθήκης & γενεαλογικά δέντρα." },
-            { id: "c_mod", grade: "Γ' Λυκείου", title: "Νεοελληνική Γλώσσα & Λογοτεχνία Γ'", category: "Πανελλαδικές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2074", units: ["Θέμα Α: Περίληψη Κειμένου", "Θέμα Β: Πειθώ, Δομή & Γλωσσικά Μέσα", "Θέμα Γ: Ερμηνευτικό Σχόλιο Λογοτεχνίας", "Θέμα Δ: Παραγωγή Επικοινωνιακού Λόγου"], sos: "Επικοινωνιακό πλαίσιο (πομπός, δέκτης, σκοπός), κειμενικοί δείκτες και ερμηνεία συμβόλων." },
-            { id: "c_anc", grade: "Γ' Λυκείου", title: "Αρχαία Ελληνικά Προσανατολισμού (Φιλοσοφικός Λόγος & Αδίδακτο) Γ'", category: "Πανελλαδικές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2062", units: ["Πλάτωνος Πολιτεία & Πρωταγόρας", "Αριστοτέλους Ηθικά Νικομάχεια & Πολιτικά", "Αδίδακτο Κείμενο (Μετάφραση, Γραμματική, Συντακτικό)"], sos: "Αλληγορία του Σπηλαίου, η μεσότητα στην αρετή του Αριστοτέλη και παράλληλα κείμενα." },
-            { id: "c_hist", grade: "Γ' Λυκείου", title: "Ιστορία Προσανατολισμού Γ'", category: "Πανελλαδικές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2069", units: ["Οικονομία & Κοινωνία 19ου αι.", "Πολιτικά Κόμματα (Τρικούπης - Δηλιγιάννης)", "Κρητικό & Μακεδονικό Ζήτημα", "Μικρασιατικό Ζήτημα 1922 & Προσφυγικό"], sos: "Σύνθεση ιστορικών πηγών με το σχολικό αφήγημα και ιστορική τεκμηρίωση." },
-            { id: "c_lat", grade: "Γ' Λυκείου", title: "Λατινικά Προσανατολισμού Γ'", category: "Πανελλαδικές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2073", units: ["Ενότητες 1–15 (Κείμενα & Μετάφραση)", "Ενότητες 16–30 (Κείμενα & Μετάφραση)", "Γραμματική & Συντακτικοί Μετασχηματισμοί"], sos: "Πλάγιος λόγος (Oratio Obliqua), αφαιρετική απόλυτη, γερουνδιακό & υποθετικοί λόγοι." },
-            { id: "c_aepp", grade: "Γ' Λυκείου", title: "Πληροφορική (ΑΕΠΠ) Γ'", category: "Πανελλαδικές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2079", units: ["Κεφ. 1-2: Ανάλυση Προβλήματος & Αλγόριθμοι", "Κεφ. 3: Δομές Δεδομένων (Πίνακες, Στοίβα, Ουρά)", "Κεφ. 7-8: ΓΛΩΣΣΑ & Υποπρογράμματα (Διαδικασίες/Συναρτήσεις)"], sos: "Δυαδική αναζήτηση, ταξινόμηση φυσαλίδας/επιλογής, προσπέλαση 2Δ πινάκων και υποπρογράμματα." },
-            { id: "c_aoth", grade: "Γ' Λυκείου", title: "Οικονομία (ΑΟΘ) Γ'", category: "Πανελλαδικές", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2086", units: ["Κεφ. 1: Καμπύλη Παραγωγικών Δυνατοτήτων (Κ.Π.Δ.)", "Κεφ. 2-3: Ζήτηση, Προσφορά & Ελαστικότητα", "Κεφ. 5: Παραγωγή & Κόστος", "Κεφ. 7-9: Α.Ε.Π., Πληθωρισμός & Ανεργία"], sos: "Κόστος ευκαιρίας στην ΚΠΔ, ελαστικότητα τόξου Ed και προσδιορισμός ΑΕΠ." },
-            { id: "c_hist_g", grade: "Γ' Λυκείου", title: "Ιστορία Γενικής Παιδείας Γ'", category: "Γενικής Παιδείας", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2068", units: ["Ο Κόσμος μετά τον Β' Παγκόσμιο Πόλεμο", "Ψυχρός Πόλεμος & Ευρωπαϊκή Ενοποίηση", "Σύγχρονη Ελληνική Ιστορία"], sos: "Η πορεία προς την Ευρωπαϊκή Ένωση και οι μεταπολεμικές εξελίξεις." },
-            { id: "c_eng", grade: "Γ' Λυκείου", title: "Αγγλικά Γ' Λυκείου", category: "Ξένες Γλώσσες", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2060", units: ["Academic & Career Pathways", "Media Literacy", "Human Rights & Society"], sos: "Προετοιμασία ειδικού μαθήματος Αγγλικών Πανελλαδικών (Κατανόηση & Παραγωγή Γραπτού Λόγου)." },
-            { id: "c_rel", grade: "Γ' Λυκείου", title: "Θρησκευτικά Γ' Λυκείου", category: "Γενικής Παιδείας", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2067", units: ["Χριστιανισμός & Σύγχρονος Κόσμος", "Βιοηθική & Οικολογία", "Τέχνη & Πίστη"], sos: "Σύγχρονα ζητήματα βιοηθικής, οικολογικής ευθύνης και ελευθερίας του προσώπου." }
-        ];
-
-        const UNIVERSITY_BASES = [
-            { name: "Ιατρική Αθηνών (ΕΚΠΑ)", field: 3, points: 18775 },
-            { name: "ΗΜΜΥ ΕΜΠ (Αθήνα)", field: 2, points: 18420 },
-            { name: "Νομική Αθηνών (ΕΚΠΑ)", field: 1, points: 17950 },
-            { name: "Πληροφορική ΟΠΑ (Αθήνα)", field: 4, points: 17320 },
-            { name: "Μηχανολόγων Μηχανικών ΑΠΘ", field: 2, points: 17490 },
-            { name: "Ψυχολογία ΕΚΠΑ", field: 1, points: 16890 },
-            { name: "Βιολογία ΕΚΠΑ", field: 3, points: 16940 },
-            { name: "Οικονομικής Επιστήμης ΟΠΑ", field: 4, points: 15120 }
-        ];
-
-        // =====================================================================
-        // 2. CRYPTOGRAPHIC SECURITY UTILITIES (WEB CRYPTO SHA-256 & CSPRNG)
-        // =====================================================================
-        async function sha256Hex(plainText) {
-            const encoder = new TextEncoder();
-            const data = encoder.encode(plainText);
-            const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-            return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
-        }
-
-        function generateCryptographicSixDigitCode() {
-            const array = new Uint32Array(1);
-            window.crypto.getRandomValues(array);
-            return String(100000 + (array[0] % 900000));
-        }
-
-        // =====================================================================
-        // 3. PERSISTENT INSTITUTIONAL STORE (NO STUDENTS, NO PLACEHOLDER DATA)
-        // =====================================================================
-        const STORAGE_KEY = "KONSTUDY_NEXUS_PRODUCTION_V2";
-
         const FEATURE_TELEMETRY_CATALOG = [
             { key: "examBank", label: "📜 AI Διαγωνίσματα (Τράπεζα Θεμάτων)" },
             { key: "noteStudio", label: "✨ Μετατροπέας Κειμένου → Θέματα/Κάρτες" },
@@ -1021,34 +984,205 @@
             guestUsageStats: createEmptyUsageMetrics()
         };
 
-        let store = loadStore();
+        let store = JSON.parse(JSON.stringify(INITIAL_STORE));
+        let cloudSyncConnected = false;
+        let nexusListenersAttached = false;
 
-        function loadStore() {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (!raw) return JSON.parse(JSON.stringify(INITIAL_STORE));
-                const parsed = JSON.parse(raw);
-                const teachers = Array.isArray(parsed.teachers) ? parsed.teachers.map(t => ({
-                    ...t,
-                    usageStats: { ...createEmptyUsageMetrics(), ...(t.usageStats || {}) }
-                })) : [];
-                return {
-                    adminConfig: { ...INITIAL_STORE.adminConfig, ...(parsed.adminConfig || {}) },
-                    teachers,
-                    resources: Array.isArray(parsed.resources) ? parsed.resources : [],
-                    emailDispatchLog: Array.isArray(parsed.emailDispatchLog) ? parsed.emailDispatchLog : [],
-                    securityAuditLog: Array.isArray(parsed.securityAuditLog) ? parsed.securityAuditLog : [],
-                    guestUsageStats: { ...createEmptyUsageMetrics(), ...(parsed.guestUsageStats || {}) }
-                };
-            } catch (e) {
-                return JSON.parse(JSON.stringify(INITIAL_STORE));
+        function getCloudCtx() {
+            const c = window._nexusCloud;
+            if (!c || !c.ready || !c.db || !c.auth?.currentUser) return null;
+            return c;
+        }
+
+        function updateCloudSyncBadge(connected) {
+            cloudSyncConnected = connected;
+            const el = document.getElementById("cloudSyncBadge");
+            if (!el) return;
+            if (connected) {
+                el.style.color = "var(--emerald)";
+                el.textContent = "🟢 Live Sync • Αυτόματος Συγχρονισμός";
+            } else {
+                el.style.color = "var(--gold)";
+                el.textContent = "⏳ Αυτόματη Σύνδεση...";
             }
         }
 
-        function saveStore() {
+        async function autoSyncSilentState() {
+            const c = getCloudCtx();
+            if (!c) return;
+            if (!nexusListenersAttached && typeof window.attachNexusRealtimeListeners === "function") {
+                await window.attachNexusRealtimeListeners();
+            }
             try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-            } catch (e) {}
+                const settingsRef = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_settings", "global");
+                const snap = await c.getDoc(settingsRef);
+                if (snap.exists()) {
+                    store.adminConfig = { ...INITIAL_STORE.adminConfig, ...snap.data() };
+                }
+                updateCloudSyncBadge(true);
+            } catch (_) {
+                // Σιωπηλή επανάληψη στο παρασκήνιο
+            }
+        }
+
+        window.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible") autoSyncSilentState();
+        });
+        window.addEventListener("online", () => autoSyncSilentState());
+        setInterval(() => {
+            if (!cloudSyncConnected || !nexusListenersAttached) autoSyncSilentState();
+        }, 4000);
+
+        async function syncAdminConfigToCloud() {
+            const c = getCloudCtx();
+            if (!c) return;
+            const ref = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_settings", "global");
+            await c.setDoc(ref, store.adminConfig, { merge: true });
+        }
+
+        async function syncGuestStatsToCloud() {
+            const c = getCloudCtx();
+            if (!c) return;
+            const ref = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_settings", "guest_stats");
+            await c.setDoc(ref, store.guestUsageStats, { merge: true });
+        }
+
+        async function syncTeacherToCloud(teacherObj) {
+            const c = getCloudCtx();
+            if (!c || !teacherObj?.id) return;
+            const ref = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_teachers", teacherObj.id);
+            await c.setDoc(ref, teacherObj, { merge: true });
+        }
+
+        async function deleteTeacherFromCloud(teacherId) {
+            const c = getCloudCtx();
+            if (!c || !teacherId) return;
+            const ref = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_teachers", teacherId);
+            await c.deleteDoc(ref);
+        }
+
+        async function syncResourceToCloud(resObj) {
+            const c = getCloudCtx();
+            if (!c || !resObj?.id) return;
+            const ref = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_resources", resObj.id);
+            await c.setDoc(ref, resObj, { merge: true });
+        }
+
+        async function deleteResourceFromCloud(resId) {
+            const c = getCloudCtx();
+            if (!c || !resId) return;
+            const ref = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_resources", resId);
+            await c.deleteDoc(ref);
+        }
+
+        async function syncEmailLogToCloud(logObj) {
+            const c = getCloudCtx();
+            if (!c || !logObj?.id) return;
+            const ref = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_email_logs", logObj.id);
+            await c.setDoc(ref, logObj, { merge: true });
+        }
+
+        async function syncAuditLogToCloud(auditObj) {
+            const c = getCloudCtx();
+            if (!c || !auditObj?.id) return;
+            const ref = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_audit_logs", auditObj.id);
+            await c.setDoc(ref, auditObj, { merge: true });
+        }
+
+        window.attachNexusRealtimeListeners = async function () {
+            const c = getCloudCtx();
+            if (!c || nexusListenersAttached) return;
+            nexusListenersAttached = true;
+
+            const defaultHash = await sha256Hex("123456789");
+            const settingsRef = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_settings", "global");
+            const existingSettings = await c.getDoc(settingsRef);
+            if (!existingSettings.exists()) {
+                store.adminConfig.adminPasswordHash = defaultHash;
+                await c.setDoc(settingsRef, store.adminConfig);
+            }
+
+            // 1. Live Listener: Παγκόσμιες Ρυθμίσεις (Banner, API Keys, Κωδικός Διαχειριστή)
+            c.onSnapshot(settingsRef, (snap) => {
+                if (snap.exists()) {
+                    store.adminConfig = { ...INITIAL_STORE.adminConfig, ...snap.data() };
+                    if (!store.adminConfig.adminPasswordHash) {
+                        store.adminConfig.adminPasswordHash = defaultHash;
+                    }
+                }
+                updateCloudSyncBadge(true);
+                render();
+            }, (err) => console.warn("Settings snapshot error:", err));
+
+            // 2. Live Listener: Στατιστικά Guest
+            const guestStatsRef = c.doc(c.db, "artifacts", c.appId, "public", "data", "nexus_settings", "guest_stats");
+            c.onSnapshot(guestStatsRef, (snap) => {
+                if (snap.exists()) {
+                    store.guestUsageStats = { ...createEmptyUsageMetrics(), ...snap.data() };
+                }
+                render();
+            }, (err) => console.warn("Guest stats snapshot error:", err));
+
+            // 3. Live Listener: Μητρώο Εκπαιδευτικών & Εγκρίσεις σε πραγματικό χρόνο
+            const teachersCol = c.collection(c.db, "artifacts", c.appId, "public", "data", "nexus_teachers");
+            c.onSnapshot(teachersCol, (snap) => {
+                const list = [];
+                snap.forEach(d => {
+                    const data = d.data();
+                    list.push({
+                        ...data,
+                        id: d.id,
+                        usageStats: { ...createEmptyUsageMetrics(), ...(data.usageStats || {}) }
+                    });
+                });
+                list.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+                store.teachers = list;
+
+                if (state.authenticatedTeacher) {
+                    const updatedSelf = list.find(t => t.id === state.authenticatedTeacher.id);
+                    if (!updatedSelf || updatedSelf.status !== "APPROVED") {
+                        state.authenticatedTeacher = null;
+                        showToast("⚠️ Η κατάσταση του λογαριασμού σας ενημερώθηκε από τη Διεύθυνση.");
+                    } else {
+                        state.authenticatedTeacher = updatedSelf;
+                    }
+                }
+                render();
+            }, (err) => console.warn("Teachers snapshot error:", err));
+
+            // 4. Live Listener: Κοινόχρηστο Αποθετήριο Υλικού
+            const resCol = c.collection(c.db, "artifacts", c.appId, "public", "data", "nexus_resources");
+            c.onSnapshot(resCol, (snap) => {
+                const list = [];
+                snap.forEach(d => list.push({ ...d.data(), id: d.id }));
+                list.sort((a, b) => String(b.id || "").localeCompare(String(a.id || "")));
+                store.resources = list;
+                render();
+            }, (err) => console.warn("Resources snapshot error:", err));
+
+            // 5. Live Listener: Email Logs
+            const emailCol = c.collection(c.db, "artifacts", c.appId, "public", "data", "nexus_email_logs");
+            c.onSnapshot(emailCol, (snap) => {
+                const list = [];
+                snap.forEach(d => list.push({ ...d.data(), id: d.id }));
+                list.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
+                store.emailDispatchLog = list.slice(0, 150);
+                render();
+            }, (err) => console.warn("Email logs snapshot error:", err));
+
+            // 6. Live Listener: Security & GDPR Audit Logs
+            const auditCol = c.collection(c.db, "artifacts", c.appId, "public", "data", "nexus_audit_logs");
+            c.onSnapshot(auditCol, (snap) => {
+                const list = [];
+                snap.forEach(d => list.push({ ...d.data(), id: d.id }));
+                list.sort((a, b) => String(b.timestamp || "").localeCompare(String(a.timestamp || "")));
+                store.securityAuditLog = list.slice(0, 200);
+                render();
+            }, (err) => console.warn("Audit logs snapshot error:", err));
+        };
+
+        function saveStore() {
+            // Διατηρείται για συμβατότητα ροής· ο συγχρονισμός γίνεται μέσω των cloud sync μεθόδων
         }
 
         async function initAdminSecurityDefaults() {
@@ -1060,7 +1194,9 @@
             }
             if (!store.adminConfig.adminPasswordHash || store.adminConfig.adminPasswordHash.length !== 64) {
                 store.adminConfig.adminPasswordHash = await sha256Hex("123456789");
-                saveStore();
+            }
+            if (getCloudCtx()) {
+                await window.attachNexusRealtimeListeners();
             }
         }
 
@@ -1075,7 +1211,7 @@
                     t.usageStats.lastActiveAt = nowIso;
                     state.authenticatedTeacher = t;
                     recordAuditEvent(t.email, `USE_${featureKey.toUpperCase()}`, detailLabel || `Χρήση λειτουργίας: ${featureKey}`);
-                    saveStore();
+                    syncTeacherToCloud(t);
                     return;
                 }
             }
@@ -1087,20 +1223,104 @@
             store.guestUsageStats[featureKey] = (store.guestUsageStats[featureKey] || 0) + 1;
             store.guestUsageStats.totalActions = (store.guestUsageStats.totalActions || 0) + 1;
             store.guestUsageStats.lastActiveAt = nowIso;
-            saveStore();
+            syncGuestStatsToCloud();
         }
 
         function recordAuditEvent(actor, eventCode, details) {
-            store.securityAuditLog.unshift({
-                id: "aud_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
+            const entry = {
+                id: "aud_" + Date.now() + "_" + Math.floor(Math.random() * 10000),
                 timestamp: new Date().toISOString(),
                 actor,
                 eventCode,
                 details
-            });
+            };
+            store.securityAuditLog.unshift(entry);
             if (store.securityAuditLog.length > 250) store.securityAuditLog.length = 250;
-            saveStore();
+            syncAuditLogToCloud(entry);
         }
+
+        function generateCryptographicSixDigitCode() {
+            const array = new Uint32Array(1);
+            window.crypto.getRandomValues(array);
+            return String(100000 + (array[0] % 900000));
+        }
+
+        async function sha256Hex(plainText) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(String(plainText ?? ""));
+            const hashBuffer = await window.crypto.subtle.digest("SHA-256", data);
+            return Array.from(new Uint8Array(hashBuffer))
+                .map(b => b.toString(16).padStart(2, "0"))
+                .join("");
+        }
+
+        const OFFICIAL_COURSES = [
+            // Α' Λυκείου (13 Μαθήματα — Επαληθευμένοι σύνδεσμοι Διόφαντος ebooks.edu.gr)
+            { id: "a_alg", grade: "Α' Λυκείου", category: "Γενικής Παιδείας", title: "Άλγεβρα Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2027", units: ["Πραγματικοί Αριθμοί", "Εξισώσεις & Ανισώσεις", "Συναρτήσεις", "Πρόοδοι"], sos: "Απόλυτες τιμές, δευτεροβάθμιες ανισώσεις, γραμμικές και τετραγωνικές συναρτήσεις." },
+            { id: "a_geom", grade: "Α' Λυκείου", category: "Γενικής Παιδείας", title: "Ευκλείδεια Γεωμετρία Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2435", units: ["Τρίγωνα & Ισότητα", "Παράλληλες Ευθείες", "Παραλληλόγραμμα", "Εγγεγραμμένα & Περιγεγραμμένα"], sos: "Κριτήρια ισότητας τριγώνων, ιδιότητες παραλληλογράμμων και εγγεγραμμένων τετραπλεύρων." },
+            { id: "a_phys", grade: "Α' Λυκείου", category: "Γενικής Παιδείας", title: "Φυσική Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2032", units: ["Ευθύγραμμη Κίνηση", "Δυναμική σε Μία Διάσταση", "Δυναμική στο Επίπεδο", "Διατήρηση Μηχανικής Ενέργειας"], sos: "Νόμοι Νεύτωνα, ανάλυση δυνάμεων, έργο δύναμης και Θεώρημα Μεταβολής Κινητικής Ενέργειας." },
+            { id: "a_chem", grade: "Α' Λυκείου", category: "Γενικής Παιδείας", title: "Χημεία Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2033", units: ["Δομή Ατόμου & Περιοδικός Πίνακας", "Χημικοί Δεσμοί", "Οξέα, Βάσεις & Άλατα", "Στοιχειομετρία"], sos: "Ηλεκτρονιακή δομή, ιοντικός/ομοιοπολικός δεσμός, γραφή χημικών τύπων και στοιχειομετρικοί υπολογισμοί." },
+            { id: "a_bio", grade: "Α' Λυκείου", category: "Γενικής Παιδείας", title: "Βιολογία Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/v/html/8547/2666/Biologia_A-Lykeiou_html-empl/", units: ["Από το Κύτταρο στον Οργανισμό", "Κυκλοφορικό Σύστημα", "Νευρικό Σύστημα", "Αναπαραγωγή & Ανάπτυξη"], sos: "Δομή και λειτουργία ιστών, σύσταση αίματος, μετάδοση νευρικής ώσης." },
+            { id: "a_anc", grade: "Α' Λυκείου", category: "Γενικής Παιδείας", title: "Αρχαία Ελληνικά Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2019", units: ["Ξενοφώντος Ελληνικά", "Θουκυδίδου Ιστορίαι", "Γραμματική & Συντακτικό"], sos: "Μετάφραση και ερμηνεία διδαγμένων ενοτήτων, χρόνοι ρημάτων, πλάγιος λόγος και μετοχές." },
+            { id: "a_mod", grade: "Α' Λυκείου", category: "Γενικής Παιδείας", title: "Νέα Ελληνική Γλώσσα Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2370", units: ["Επικοινωνία & Γλώσσα", "Περίληψη & Παράγραφος", "Πειθώ & Επιχειρηματολογία"], sos: "Πύκνωση κειμένου (περίληψη), τρόποι ανάπτυξης παραγράφου και παραγωγή επιχειρηματολογικού λόγου." },
+            { id: "a_lit", grade: "Α' Λυκείου", category: "Γενικής Παιδείας", title: "Νεοελληνική Λογοτεχνία Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/v/html/8547/2700/Keimena-Neoellinikis-Logotechnias_A-Lykeiou_html-empl/", units: ["Δημοτικό Τραγούδι", "Σολωμός & Κάλβος", "Πεζογραφία 19ου-20ού Αιώνα"], sos: "Αφηγηματικοί τρόποι, εκφραστικά μέσα, ερμηνευτικό σχόλιο λογοτεχνικού αποσπάσματος." },
+            { id: "a_hist", grade: "Α' Λυκείου", category: "Γενικής Παιδείας", title: "Ιστορία Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2372", units: ["Αρχαία Ανατολή", "Κλασική Ελλάδα", "Ελληνιστικοί Χρόνοι & Ρώμη"], sos: "Αθηναϊκή δημοκρατία, Πελοποννησιακός πόλεμος, εκστρατεία Μεγάλου Αλεξάνδρου και ανάλυση ιστορικών πηγών." },
+            { id: "a_pol", grade: "Α' Λυκείου", category: "Γενικής Παιδείας", title: "Πολιτική Παιδεία Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2025", units: ["Οικονομία & Αγορά", "Πολιτικοί Θεσμοί & Σύνταγμα", "Κοινωνιολογία"], sos: "Διάκριση των εξουσιών, θεμελιώδη δικαιώματα του πολίτη, βασικές οικονομικές έννοιες." },
+            { id: "a_inf", grade: "Α' Λυκείου", category: "Γενικής Παιδείας", title: "Εφαρμογές Πληροφορικής Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2031", units: ["Υλικό & Λογισμικό", "Δίκτυα & Διαδίκτυο", "Αλγόριθμοι & Προγραμματισμός"], sos: "Αρχιτεκτονική υπολογιστή, ασφάλεια στο διαδίκτυο, βασικές δομές προγραμματισμού." },
+            { id: "a_eng", grade: "Α' Λυκείου", category: "Γενικής Παιδείας", title: "Αγγλικά Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2014", units: ["Reading Comprehension", "Academic Vocabulary", "Essay & Formal Email"], sos: "Κατανόηση γραπτού λόγου, χρόνοι ρημάτων, παθητική φωνή και δομημένη έκθεση ιδεών." },
+            { id: "a_rel", grade: "Α' Λυκείου", category: "Γενικής Παιδείας", title: "Θρησκευτικά Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2023", units: ["Εκκλησία & Ιστορία", "Σύγχρονα Ηθικά Ζητήματα", "Διάλογος & Πολιτισμός"], sos: "Ιστορική πορεία του Χριστιανισμού, αξία του ανθρώπινου προσώπου και κοινωνική αλληλεγγύη." },
+
+            // Β' Λυκείου (14 Μαθήματα — Επαληθευμένοι σύνδεσμοι Διόφαντος ebooks.edu.gr)
+            { id: "b_alg", grade: "Β' Λυκείου", category: "Γενικής Παιδείας", title: "Άλγεβρα Β' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2049", units: ["Συστήματα", "Ιδιότητες Συναρτήσεων", "Τριγωνομετρία", "Πολυώνυμα & Εκθετική"], sos: "Τριγωνομετρικές ταυτότητες και εξισώσεις, διαίρεση πολυωνύμων, λογαριθμικές συναρτήσεις." },
+            { id: "b_geom", grade: "Β' Λυκείου", category: "Γενικής Παιδείας", title: "Ευκλείδεια Γεωμετρία Β' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2435", units: ["Αναλογίες & Ομοιότητα", "Μετρικές Σχέσεις", "Εμβαδά Επίπεδων Σχημάτων"], sos: "Θεώρημα Θαλή, όμοια τρίγωνα, Πυθαγόρειο θεώρημα και εφαρμογές εμβαδών." },
+            { id: "b_math_p", grade: "Β' Λυκείου", category: "Προσανατολισμού", title: "Μαθηματικά Προσανατολισμού Β' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2052", units: ["Διανύσματα", "Ευθεία στο Επίπεδο", "Κωνικές Τομές"], sos: "Εσωτερικό γινόμενο διανυσμάτων, εξίσωση ευθείας, κύκλος και παραβολή." },
+            { id: "b_phys_g", grade: "Β' Λυκείου", category: "Γενικής Παιδείας", title: "Φυσική Γενικής Παιδείας Β' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2055", units: ["Ηλεκτροστατική", "Συνεχές Ηλεκτρικό Ρεύμα", "Φως & Οπτική"], sos: "Νόμος Coulomb, νόμος του Ohm, συνδεσμολογία αντιστατών και ισχύς ρεύματος." },
+            { id: "b_phys_p", grade: "Β' Λυκείου", category: "Προσανατολισμού", title: "Φυσική Προσανατολισμού Β' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/v/html/8547/2684/Fysiki_B-Lykeiou-Thetikon-Spoudon_html-empl/", units: ["Καμπυλόγραμμες Κινήσεις", "Διατήρηση Ορμής", "Κινητική Θεωρία Αερίων & Θερμοδυναμική"], sos: "Οριζόντια βολή, ομαλή κυκλική κίνηση, κρούσεις και θερμοδυναμικές μεταβολές." },
+            { id: "b_chem", grade: "Β' Λυκείου", category: "Γενικής Παιδείας", title: "Χημεία Β' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2057", units: ["Οργανική Χημεία & Υδρογονάνθρακες", "Αλκοόλες & Καρβοξυλικά Οξέα", "Χημική Κινητική"], sos: "Ονοματολογία οργανικών ενώσεων, ισομέρεια, αντιδράσεις προσθήκης και οξείδωσης." },
+            { id: "b_bio", grade: "Β' Λυκείου", category: "Γενικής Παιδείας", title: "Βιολογία Β' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2040", units: ["Χημική Σύσταση Κυττάρου", "Δομή & Λειτουργία Κυττάρου", "Μεταβολισμός & Ένζυμα", "Κυτταρική Διαίρεση"], sos: "Μακρομόρια (πρωτεΐνες, νουκλεϊκά οξέα), φωτοσύνθεση, κυτταρική αναπνοή, μίτωση και μείωση." },
+            { id: "b_anc_g", grade: "Β' Λυκείου", category: "Γενικής Παιδείας", title: "Αρχαία Ελληνικά Γενικής Παιδείας Β' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2038", units: ["Σοφοκλέους Αντιγόνη", "Αδίδακτο Κείμενο", "Συντακτικό Αττικού Λόγου"], sos: "Τραγική ειρωνεία, σύγκρουση νόμων στην Αντιγόνη, υποθετικοί λόγοι και απαρέμφατο." },
+            { id: "b_anc_p", grade: "Β' Λυκείου", category: "Προσανατολισμού", title: "Αρχαία Ελληνικά Προσανατολισμού Β' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2039", units: ["Λυσίου Υπέρ Μαντιθέου & Κατά Ερατοσθένους", "Πλάτωνος Πρωταγόρας", "Αδίδακτο Αττικό Κείμενο"], sos: "Δικαστική ρητορική, σωκρατική διαλεκτική, συντακτική ανάλυση και ετυμολογικά." },
+            { id: "b_mod", grade: "Β' Λυκείου", category: "Γενικής Παιδείας", title: "Νέα Ελληνική Γλώσσα Β' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2053", units: ["Δοκίμιο & Αρθρογραφία", "Πειθώ στη Διαφήμιση & ΜΜΕ", "Συνοχή & Συνεκτικότητα"], sos: "Περίληψη δοκιμιακού λόγου, εντοπισμός μέσων πειθούς και παραγωγή κειμένου." },
+            { id: "b_lit", grade: "Β' Λυκείου", category: "Γενικής Παιδείας", title: "Νεοελληνική Λογοτεχνία Β' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2048", units: ["Παλαμάς & Καβάφης", "Γενιά του '30", "Νεότερη Ποίηση & Πεζογραφία"], sos: "Καβαφικός συμβολισμός, αφηγηματικές τεχνικές και κριτική προσέγγιση λογοτεχνικών κειμένων." },
+            { id: "b_hist", grade: "Β' Λυκείου", category: "Γενικής Παιδείας", title: "Ιστορία Β' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2044", units: ["Βυζαντινή Αυτοκρατορία", "Αναγέννηση & Μεταρρύθμιση", "Διαφωτισμός & Γαλλική Επανάσταση"], sos: "Εικονομαχία, πνευματική ακμή Βυζαντίου, αρχές Διαφωτισμού και σύνθεση ιστορικών πηγών." },
+            { id: "b_inf", grade: "Β' Λυκείου", category: "Γενικής Παιδείας", title: "Εισαγωγή στις Αρχές της Επιστήμης των Η/Υ Β' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2054", units: ["Αλγοριθμική Σκέψη", "Δομές Επιλογής & Επανάληψης", "Πίνακες & Υποπρογράμματα"], sos: "Διαγράμματα ροής, ψευδοκώδικας, αναζήτηση και ταξινόμηση σε μονοδιάστατους πίνακες." },
+            { id: "b_eng", grade: "Β' Λυκείου", category: "Γενικής Παιδείας", title: "Αγγλικά Β' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2037", units: ["Critical Reading", "Conditionals & Modals", "Argumentative Writing"], sos: "Κατανόηση κειμένου επιπέδου B2-C1, σύνθετες γραμματικές δομές και παραγωγή επιχειρηματολογίας." },
+
+            // Γ' Λυκείου (14 Μαθήματα — Επαληθευμένοι σύνδεσμοι Διόφαντος ebooks.edu.gr)
+            { id: "c_math", grade: "Γ' Λυκείου", category: "Πανελλαδικές", title: "Μαθηματικά Προσανατολισμού Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2355", units: ["Όρια & Συνέχεια", "Διαφορικός Λογισμός (ΘΜΤ, Bolzano, Rolle)", "Ολοκληρωτικός Λογισμός"], sos: "Θεώρημα Bolzano, ΘΜΤ, μονοτονία, ακρότατα, ασύμπτωτες και εμβαδόν χωρίου με ορισμένο ολοκλήρωμα." },
+            { id: "c_math_g", grade: "Γ' Λυκείου", category: "Γενικής Παιδείας", title: "Μαθηματικά & Στοιχεία Στατιστικής Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/3010", units: ["Περιγραφική Στατιστική", "Πιθανότητες", "Κατανομές"], sos: "Μέση τιμή, τυπική απόκλιση, δεσμευμένη πιθανότητα και ανεξάρτητα ενδεχόμενα." },
+            { id: "c_phys", grade: "Γ' Λυκείου", category: "Πανελλαδικές", title: "Φυσική Προσανατολισμού Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2358", units: ["Κρούσεις & Αρμονική Ταλάντωση", "Στερεό Σώμα", "Ηλεκτρομαγνητισμός & Επαγωγή", "Κβαντική Φυσική"], sos: "Διατήρηση στροφορμής, σύνθετη κίνηση στερεού, νόμος Faraday-Lenz και φωτοηλεκτρικό φαινόμενο." },
+            { id: "c_chem", grade: "Γ' Λυκείου", category: "Πανελλαδικές", title: "Χημεία Προσανατολισμού Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2359", units: ["Διαμοριακές Δυνάμεις & Θερμοχημεία", "Χημική Ισορροπία", "Οξέα, Βάσεις & Ιοντική Ισορροπία", "Οργανική Χημεία"], sos: "Υπολογισμός pH, ρυθμιστικά διαλύματα, αρχή Le Chatelier και πορείες οργανικών συνθέσεων." },
+            { id: "c_bio", grade: "Γ' Λυκείου", category: "Πανελλαδικές", title: "Βιολογία Προσανατολισμού Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2064", units: ["Γενετικό Υλικό & Αντιγραφή DNA", "Έκφραση Γενετικής Πληροφορίας", "Μενδελική Κληρονομικότητα", "Βιοτεχνολογία & Εξέλιξη"], sos: "Μεταγραφή και μετάφραση, γενεαλογικά δέντρα, ανασυνδυασμένο DNA και PCR." },
+            { id: "c_mod", grade: "Γ' Λυκείου", category: "Πανελλαδικές", title: "Νεοελληνική Γλώσσα & Λογοτεχνία Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2074", units: ["Πύκνωση Μη Λογοτεχνικού Κειμένου", "Κειμενικοί Δείκτες & Πειθώ", "Ερμηνευτικό Σχόλιο Λογοτεχνίας", "Παραγωγή Λόγου"], sos: "Περίληψη 60-80 λέξεων, ανάλυση κειμενικών δεικτών, ερμηνευτικό σχόλιο 150-200 λέξεων και δομημένο δοκίμιο." },
+            { id: "c_anc", grade: "Γ' Λυκείου", category: "Πανελλαδικές", title: "Αρχαία Ελληνικά Προσανατολισμού Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2062", units: ["Πλάτωνος Πολιτεία & Πρωταγόρας", "Αριστοτέλους Ηθικά Νικομάχεια & Πολιτικά", "Αδίδακτο Κείμενο"], sos: "Αλληγορία του Σπηλαίου, μεσότητα και αρετή στον Αριστοτέλη, μετάφραση και συντακτικό αδίδακτου." },
+            { id: "c_hist", grade: "Γ' Λυκείου", category: "Πανελλαδικές", title: "Ιστορία Προσανατολισμού Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2069", units: ["Ελληνική Οικονομία & Κοινωνία 19ου-20ού αι.", "Κρητικό & Μακεδονικό Ζήτημα", "Μικρασιατική Καταστροφή & Προσφυγικό"], sos: "Αγροτική μεταρρύθμιση, κίνημα στο Γουδί, Συνθήκη Λωζάνης και σύνθεση ιστορικών πηγών." },
+            { id: "c_hist_g", grade: "Γ' Λυκείου", category: "Γενικής Παιδείας", title: "Ιστορία Γενικής Παιδείας Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2068", units: ["Β' Παγκόσμιος Πόλεμος", "Ψυχρός Πόλεμος & Ευρωπαϊκή Ενοποίηση", "Σύγχρονος Ελληνισμός"], sos: "Αίτια και συνέπειες Β' Π.Π., ίδρυση Ε.Ε. και μεταπολεμική εξέλιξη της Ελλάδας." },
+            { id: "c_lat", grade: "Γ' Λυκείου", category: "Πανελλαδικές", title: "Λατινικά Προσανατολισμού Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2073", units: ["Κείμενα 1–50", "Γραμματική Λατινικής", "Συντακτικό Λατινικής"], sos: "Ακριβής μετάφραση κειμένων, πλάγιος λόγος, gerundium/gerundivum και υποθετικοί λόγοι." },
+            { id: "c_aepp", grade: "Γ' Λυκείου", category: "Πανελλαδικές", title: "Πληροφορική (ΑΕΠΠ) Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2411", units: ["Ανάλυση Προβλήματος", "Δομές Δεδομένων (Στοίβα, Ουρά, Λίστες)", "ΓΛΩΣΣΑ & Υποπρογράμματα"], sos: "Πίνακες 1Δ/2Δ, δυαδική αναζήτηση, ταξινόμηση φυσαλίδας και κλήση διαδικασιών/συναρτήσεων." },
+            { id: "c_aoth", grade: "Γ' Λυκείου", category: "Πανελλαδικές", title: "Οικονομία (ΑΟΘ) Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2392", units: ["Ζήτηση & Προσφορά", "Παραγωγή & Κόστος Επιχείρησης", "ΑΕΠ & Μακροοικονομία", "Πληθωρισμός & Ανεργία"], sos: "Ελαστικότητα ζήτησης, ισορροπία αγοράς, οριακό κόστος και υπολογισμός ΑΕΠ." },
+            { id: "c_eng", grade: "Γ' Λυκείου", category: "Πανελλαδικές", title: "Αγγλικά (Ειδικό Μάθημα) Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2060", units: ["Reading & Language Awareness", "Sentence Transformation", "Academic Essay"], sos: "Κατανόηση σύνθετων κειμένων, λεξιλογικός μετασχηματισμός και δομημένη παραγωγή γραπτού λόγου." },
+            { id: "c_rel", grade: "Γ' Λυκείου", category: "Γενικής Παιδείας", title: "Θρησκευτικά Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2067", units: ["Παγκόσμιες Θρησκείες", "Βιοηθική & Οικολογία", "Πίστη & Επιστήμη"], sos: "Διαθρησκειακός διάλογος, βιοηθικά διλήμματα και προστασία του περιβάλλοντος." }
+        ];
+
+        const UNIVERSITY_BASES = [
+            { field: 1, name: "Νομική Αθηνών (ΕΚΠΑ)", points: 18125 },
+            { field: 1, name: "Ψυχολογίας Αθηνών (ΕΚΠΑ)", points: 17350 },
+            { field: 1, name: "Φιλολογίας Θεσσαλονίκης (ΑΠΘ)", points: 14920 },
+            { field: 1, name: "Παιδαγωγικό Δημοτικής Εκπαίδευσης (ΕΚΠΑ)", points: 15840 },
+            { field: 2, name: "Ηλεκτρολόγων Μηχανικών & Μηχ. Υπολογιστών (ΕΜΠ)", points: 18820 },
+            { field: 2, name: "Μηχανολόγων Μηχανικών (ΕΜΠ)", points: 18150 },
+            { field: 2, name: "Πληροφορικής & Τηλεπικοινωνιών (ΕΚΠΑ)", points: 17420 },
+            { field: 2, name: "Μαθηματικών (ΕΚΠΑ)", points: 14680 },
+            { field: 3, name: "Ιατρικής Αθηνών (ΕΚΠΑ)", points: 18950 },
+            { field: 3, name: "Ιατρικής Θεσσαλονίκης (ΑΠΘ)", points: 18675 },
+            { field: 3, name: "Φαρμακευτικής (ΕΚΠΑ)", points: 17750 },
+            { field: 3, name: "Βιολογίας (ΕΚΠΑ)", points: 17520 },
+            { field: 4, name: "Διοικητικής Επιστήμης & Τεχνολογίας (ΟΠΑ)", points: 18180 },
+            { field: 4, name: "Πληροφορικής (ΟΠΑ)", points: 17240 },
+            { field: 4, name: "Οικονομικής Επιστήμης (ΟΠΑ)", points: 15950 },
+            { field: 4, name: "Λογιστικής & Χρηματοοικονομικής (ΟΠΑ)", points: 16480 }
+        ];
 
         function esc(str) {
             return String(str ?? "")
@@ -1149,15 +1369,16 @@
                     specialty: params.specialty || ""
                 }
             );
-            store.emailDispatchLog.unshift({
-                id: "eml_" + Date.now(),
+            const emailEntry = {
+                id: "eml_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
                 timestamp: new Date().toISOString(),
                 to_email: params.to_email,
                 subject: params.subject,
                 status: response.status || 200
-            });
+            };
+            store.emailDispatchLog.unshift(emailEntry);
             if (store.emailDispatchLog.length > 150) store.emailDispatchLog.length = 150;
-            saveStore();
+            syncEmailLogToCloud(emailEntry);
             return response;
         }
 
@@ -1186,10 +1407,10 @@
                 }
                 t.status = decision;
                 t.decidedAt = new Date().toISOString();
-                saveStore();
+                await syncTeacherToCloud(t);
                 recordAuditEvent(store.adminConfig.adminName, `TEACHER_${decision}`, `Απόφαση για ${t.fullName} (${t.email}): ${decision}`);
                 showToast(decision === "APPROVED"
-                    ? `✅ Ο εκπαιδευτικός ${t.fullName} εγκρίθηκε και ενημερώθηκε με email.`
+                    ? `✅ Ο εκπαιδευτικός ${t.fullName} εγκρίθηκε, συγχρονίστηκε για όλους και ενημερώθηκε με email.`
                     : `⛔ Η αίτηση του/της ${t.fullName} απορρίφθηκε.`);
             } catch (err) {
                 showToast("⚠️ Αποτυχία αποστολής email ειδοποίησης. Ελέγξτε τις ρυθμίσεις EmailJS.");
@@ -1200,13 +1421,13 @@
             }
         }
 
-        function deleteTeacherAccount(teacherId) {
+        async function deleteTeacherAccount(teacherId) {
             const t = store.teachers.find(x => x.id === teacherId);
             if (!t) return;
             store.teachers = store.teachers.filter(x => x.id !== teacherId);
-            saveStore();
+            await deleteTeacherFromCloud(teacherId);
             recordAuditEvent(store.adminConfig.adminName, "TEACHER_DELETED_GDPR", `Διαγραφή λογαριασμού: ${t.fullName} (${t.email})`);
-            showToast(`🗑️ Ο λογαριασμός (${t.fullName}) διαγράφηκε οριστικά.`);
+            showToast(`🗑️ Ο λογαριασμός (${t.fullName}) διαγράφηκε οριστικά για όλους.`);
             render();
         }
 
@@ -1988,13 +2209,13 @@
                 });
 
                 store.teachers.unshift(newTeacher);
-                saveStore();
+                await syncTeacherToCloud(newTeacher);
                 recordAuditEvent(email, "TEACHER_REGISTRATION_SUBMITTED", `Υποβλήθηκε αίτηση εγγραφής (${specialty}) προς έγκριση Διεύθυνσης.`);
                 state.submittedApplicantName = fullName;
                 state.regConsentPrivacy = false;
                 state.regConsentTerms = false;
                 state.authMode = "registrationSubmitted";
-                showToast("✅ Η αίτηση καταχωρήθηκε και εστάλη ειδοποίηση στη Διεύθυνση.");
+                showToast("✅ Η αίτηση καταχωρήθηκε σε πραγματικό χρόνο και εστάλη ειδοποίηση στη Διεύθυνση.");
             } catch (err) {
                 showToast("❌ Αποτυχία αποστολής email ειδοποίησης στη Διεύθυνση. Ελέγξτε τις ρυθμίσεις EmailJS.");
             } finally {
@@ -2003,11 +2224,66 @@
                 render();
             }
         }
+        async function saveAdminGeminiApiKey() {
+            store.adminConfig.geminiApiKey = document.getElementById("admGeminiKeyInp")?.value.trim() || "";
+            await syncAdminConfigToCloud();
+            recordAuditEvent(store.adminConfig.adminName, "GEMINI_API_KEY_UPDATED", store.adminConfig.geminiApiKey ? "Ενημερώθηκε το Gemini API Key." : "Αφαιρέθηκε το προσαρμοσμένο Gemini API Key.");
+            showToast(store.adminConfig.geminiApiKey ? "🤖 Το Gemini API Key συγχρονίστηκε για όλους τους εκπαιδευτικούς!" : "ℹ️ Επαναφορά στην προεπιλεγμένη σύνδεση Gemini.");
+            render();
+        }
+
+        async function resetTeacherUsageStats(teacherId) {
+            if (teacherId === "GUEST") {
+                store.guestUsageStats = createEmptyUsageMetrics();
+                await syncGuestStatsToCloud();
+                showToast("🔄 Μηδενίστηκαν τα στατιστικά επισκεπτών.");
+                render();
+                return;
+            }
+            const t = store.teachers.find(x => x.id === teacherId);
+            if (!t) return;
+            t.usageStats = createEmptyUsageMetrics();
+            await syncTeacherToCloud(t);
+            recordAuditEvent(store.adminConfig.adminName, "USAGE_STATS_RESET", `Μηδενισμός μετρητών χρήσης για: ${t.fullName}`);
+            showToast(`🔄 Μηδενίστηκαν οι μετρητές χρήσης για: ${t.fullName}`);
+            render();
+        }
+
+        async function saveAdminEmailSettings() {
+            store.adminConfig.adminEmail = document.getElementById("admEmailInp")?.value.trim() || "";
+            store.adminConfig.emailJsPublicKey = document.getElementById("admPubKeyInp")?.value.trim() || "";
+            store.adminConfig.emailJsServiceId = document.getElementById("admSvcIdInp")?.value.trim() || "";
+            store.adminConfig.emailJsTemplateId = document.getElementById("admTplIdInp")?.value.trim() || "";
+            await syncAdminConfigToCloud();
+            recordAuditEvent(store.adminConfig.adminName, "EMAILJS_CONFIG_UPDATED", "Ενημέρωση παραμέτρων υπηρεσίας EmailJS.");
+            showToast("✅ Οι ρυθμίσεις αποστολής Email συγχρονίστηκαν σε πραγματικό χρόνο.");
+            render();
+        }
+
+        async function updateAdminPassword() {
+            const newPass = document.getElementById("admNewPassInp")?.value || "";
+            if (newPass.length < 8) {
+                showToast("⚠️ Ο νέος κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες.");
+                return;
+            }
+            store.adminConfig.adminPasswordHash = await sha256Hex(newPass);
+            await syncAdminConfigToCloud();
+            document.getElementById("admNewPassInp").value = "";
+            recordAuditEvent(store.adminConfig.adminName, "ADMIN_PASSWORD_CHANGED", "Αλλαγή κωδικού πρόσβασης Διαχειριστή.");
+            showToast("🔐 Ο κωδικός Διαχειριστή ενημερώθηκε και συγχρονίστηκε.");
+        }
+
+        async function updateAdminSchoolBanner() {
+            store.adminConfig.schoolBanner = document.getElementById("admBannerInp")?.value.trim() || "";
+            await syncAdminConfigToCloud();
+            recordAuditEvent(store.adminConfig.adminName, "SCHOOL_BANNER_UPDATED", store.adminConfig.schoolBanner ? `Ενημέρωση Banner: ${store.adminConfig.schoolBanner}` : "Αφαίρεση Banner ανακοίνωσης.");
+            render();
+            showToast("📢 Η ανακοίνωση ενημερώθηκε και εμφανίζεται αμέσως σε όλους!");
+        }
 
         async function startTeacherLogin2fa() {
             if (Date.now() < state.lockoutExpiresAt) {
-                const secs = Math.ceil((state.lockoutExpiresAt - Date.now()) / 1000);
-                showToast(`🔒 Προσωρινό κλείδωμα ασφαλείας. Δοκιμάστε ξανά σε ${secs} δευτερόλεπτα.`);
+                showToast("⏳ Προσωρινό κλείδωμα ασφαλείας. Δοκιμάστε ξανά σε 1 λεπτό.");
                 return;
             }
             const email = document.getElementById("loginEmailInp")?.value.trim().toLowerCase();
@@ -2277,55 +2553,6 @@
                 recordAuditEvent(email, "FAILED_ADMIN_LOGIN", "Αποτυχημένη προσπάθεια εισόδου Διαχειριστή.");
                 showToast("❌ Λανθασμένος κωδικός Διαχειριστή.");
             }
-        }
-
-        function saveAdminGeminiApiKey() {
-            store.adminConfig.geminiApiKey = document.getElementById("admGeminiKeyInp")?.value.trim() || "";
-            saveStore();
-            recordAuditEvent(store.adminConfig.adminName, "GEMINI_API_KEY_UPDATED", store.adminConfig.geminiApiKey ? "Ενημερώθηκε το Gemini API Key." : "Αφαιρέθηκε το προσαρμοσμένο Gemini API Key.");
-            showToast(store.adminConfig.geminiApiKey ? "🤖 Το Gemini API Key αποθηκεύτηκε και ενεργοποιήθηκε!" : "ℹ️ Επαναφορά στην προεπιλεγμένη σύνδεση Gemini.");
-            render();
-        }
-
-        function resetTeacherUsageStats(teacherId) {
-            if (teacherId === "GUEST") {
-                store.guestUsageStats = createEmptyUsageMetrics();
-                saveStore();
-                showToast("🔄 Μηδενίστηκαν τα στατιστικά επισκεπτών.");
-                render();
-                return;
-            }
-            const t = store.teachers.find(x => x.id === teacherId);
-            if (!t) return;
-            t.usageStats = createEmptyUsageMetrics();
-            saveStore();
-            recordAuditEvent(store.adminConfig.adminName, "USAGE_STATS_RESET", `Μηδενισμός μετρητών χρήσης για: ${t.fullName}`);
-            showToast(`🔄 Μηδενίστηκαν οι μετρητές χρήσης για: ${t.fullName}`);
-            render();
-        }
-
-        function saveAdminEmailSettings() {
-            store.adminConfig.adminEmail = document.getElementById("admEmailInp")?.value.trim() || "";
-            store.adminConfig.emailJsPublicKey = document.getElementById("admPubKeyInp")?.value.trim() || "";
-            store.adminConfig.emailJsServiceId = document.getElementById("admSvcIdInp")?.value.trim() || "";
-            store.adminConfig.emailJsTemplateId = document.getElementById("admTplIdInp")?.value.trim() || "";
-            saveStore();
-            recordAuditEvent(store.adminConfig.adminName, "EMAILJS_CONFIG_UPDATED", "Ενημέρωση παραμέτρων υπηρεσίας EmailJS.");
-            showToast("✅ Οι ρυθμίσεις αποστολής Email αποθηκεύτηκαν.");
-            render();
-        }
-
-        async function updateAdminPassword() {
-            const newPass = document.getElementById("admNewPassInp")?.value || "";
-            if (newPass.length < 8) {
-                showToast("⚠️ Ο νέος κωδικός πρέπει να έχει τουλάχιστον 8 χαρακτήρες.");
-                return;
-            }
-            store.adminConfig.adminPasswordHash = await sha256Hex(newPass);
-            saveStore();
-            document.getElementById("admNewPassInp").value = "";
-            recordAuditEvent(store.adminConfig.adminName, "ADMIN_PASSWORD_CHANGED", "Αλλαγή κωδικού πρόσβασης Διαχειριστή.");
-            showToast("🔐 Ο κωδικός Διαχειριστή ενημερώθηκε.");
         }
 
         function exportNexusBackupJson() {
@@ -2602,9 +2829,9 @@
                     <div class="grid-2">
                         <div class="card stack-sm">
                             <h3>🔑 Αλλαγή Κωδικού Διαχειριστή (Αρχικός: 123456789)</h3>
-                            <p class="muted" style="margin:0;font-size:12.5px;">Ο κωδικός αποθηκεύεται κρυπτογραφημένος με SHA-256. Μπορείτε να τον αλλάξετε οποιαδήποτε στιγμή.</p>
+                            <p class="muted" style="margin:0;font-size:12.5px;">Ο κωδικός αποθηκεύεται κρυπτογραφημένος με SHA-256 στο Cloud. Μπορείτε να τον αλλάξετε οποιαδήποτε στιγμή.</p>
                             <div class="row">
-                                <input id="admNewPassInp" type="password" style="flex:1;" placeholder="Νέος κωδικός Διαχειριστή (τουλάχιστον 6 χαρακτήρες)">
+                                <input id="admNewPassInp" type="password" style="flex:1;" placeholder="Νέος κωδικός Διαχειριστή (τουλάχιστον 8 χαρακτήρες)">
                                 <button type="button" class="btn btn-gold btn-sm" onclick="updateAdminPassword()">Αλλαγή Κωδικού</button>
                             </div>
                             <div class="row" style="padding-top:4px;">
@@ -2617,10 +2844,10 @@
                         </div>
 
                         <div class="card stack-sm">
-                            <h3>📢 Καθολική Ανακοίνωση Πλατφόρμας</h3>
-                            <p class="muted" style="margin:0;font-size:12.5px;">Εμφανίζεται στην κορυφή της οθόνης για όλους τους συνδεδεμένους εκπαιδευτικούς.</p>
+                            <h3>📢 Καθολική Ανακοίνωση Πλατφόρμας (Live Sync)</h3>
+                            <p class="muted" style="margin:0;font-size:12.5px;">Εμφανίζεται ακαριαία στην κορυφή της οθόνης για όλους τους χρήστες και εκπαιδευτικούς.</p>
                             <input id="admBannerInp" type="text" value="${esc(store.adminConfig.schoolBanner)}" placeholder="Κείμενο ανακοίνωσης κορυφής (αφήστε κενό για απόκρυψη)...">
-                            <button type="button" class="btn btn-soft btn-sm" onclick="store.adminConfig.schoolBanner=document.getElementById('admBannerInp').value.trim(); saveStore(); render(); showToast('Η ανακοίνωση ενημερώθηκε.');">Ενημέρωση Banner</button>
+                            <button type="button" class="btn btn-soft btn-sm" onclick="updateAdminSchoolBanner()">Ενημέρωση Banner για Όλους</button>
                         </div>
                     </div>
 
@@ -3266,8 +3493,7 @@
                 </div>
             `;
         }
-
-        function addRepositoryResource() {
+        async function addRepositoryResource() {
             const title = document.getElementById("repoTitleInp")?.value.trim();
             const courseId = document.getElementById("repoCourseSel")?.value || "c_math";
             const url = document.getElementById("repoUrlInp")?.value.trim();
@@ -3277,7 +3503,7 @@
                 return;
             }
             const course = OFFICIAL_COURSES.find(c => c.id === courseId);
-            store.resources.unshift({
+            const newRes = {
                 id: "res_" + Date.now(),
                 title,
                 courseId,
@@ -3287,16 +3513,17 @@
                 notes,
                 author: state.authenticatedTeacher?.fullName || store.adminConfig.adminName,
                 createdAt: new Date().toLocaleDateString("el-GR")
-            });
-            saveStore();
+            };
+            store.resources.unshift(newRes);
+            await syncResourceToCloud(newRes);
             trackFeatureUsage("repository", `Καταχώρηση υλικού: ${title}`);
-            showToast("✅ Το υλικό προστέθηκε στο Αποθετήριο.");
+            showToast("✅ Το υλικό προστέθηκε στο κοινόχρηστο Αποθετήριο για όλους.");
             render();
         }
 
-        function deleteRepositoryResource(resId) {
+        async function deleteRepositoryResource(resId) {
             store.resources = store.resources.filter(r => r.id !== resId);
-            saveStore();
+            await deleteResourceFromCloud(resId);
             showToast("🗑️ Το αρχείο αφαιρέθηκε.");
             render();
         }
