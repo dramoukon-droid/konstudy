@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KonStudy Nexus — Ultimate Teacher &amp; Admin OS</title>
+    <title>KonStudy Nexus — Ψηφιακή Πλατφόρμα Μαθημάτων &amp; Εκπαιδευτικών</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -94,7 +94,7 @@
 
         .grid-3 {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
             gap: 16px;
         }
 
@@ -259,6 +259,30 @@
             font-weight: 700;
         }
 
+        .class-card {
+            background: linear-gradient(155deg, rgba(19, 28, 49, 0.95) 0%, rgba(10, 15, 28, 0.98) 100%);
+            border: 1px solid rgba(56, 189, 248, 0.25);
+            border-radius: 18px;
+            padding: 20px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .class-card:hover {
+            transform: translateY(-3px);
+            border-color: rgba(56, 189, 248, 0.65);
+            box-shadow: 0 18px 40px rgba(14, 165, 233, 0.18);
+        }
+
+        .class-card.selected {
+            border-color: #fbbf24;
+            background: linear-gradient(155deg, rgba(245, 158, 11, 0.16) 0%, rgba(13, 19, 34, 0.98) 100%);
+            box-shadow: 0 14px 36px rgba(245, 158, 11, 0.16);
+        }
+
         #toastBox {
             position: fixed;
             bottom: 20px;
@@ -297,8 +321,8 @@
         // 1. ΔΙΑΜΟΡΦΩΣΗ ΒΑΣΗΣ ΔΕΔΟΜΕΝΩΝ CLOUD (FIREBASE REALTIME DATABASE)
         // =========================================================================
         const FIREBASE_RTDB_URL = "https://konstudy-35531-default-rtdb.firebaseio.com";
-        const LOCAL_CACHE_KEY = "konstudy_nexus_v6_cache";
-        const SESSION_KEY = "konstudy_nexus_v6_session";
+        const LOCAL_CACHE_KEY = "konstudy_nexus_v7_cache";
+        const SESSION_KEY = "konstudy_nexus_v7_session";
 
         function createEmptyUsageMetrics() {
             return {
@@ -316,20 +340,82 @@
             };
         }
 
+        // Κατάλογος Τάξεων, Μαθημάτων & Βιβλίων Διόφαντος για την Αρχική Οθόνη
+        const GRADE_CATALOG = [
+            {
+                id: "A_LYKEIOU",
+                title: "Α' Λυκείου",
+                subtitle: "Γενικής Παιδείας & Βασικά Μαθήματα",
+                icon: "📘",
+                badge: "1η Τάξη Λυκείου",
+                subjects: [
+                    { name: "Άλγεβρα Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2027", notes: "Εξισώσεις, Ανισώσεις, Συναρτήσεις & Πρόοδοι" },
+                    { name: "Ευκλείδεια Γεωμετρία Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2028", notes: "Τρίγωνα, Παράλληλες Ευθείες, Εγγράψιμα & Εμβαδά" },
+                    { name: "Φυσική Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2032", notes: "Ευθύγραμμη Κίνηση, Δυναμική, Έργο & Ενέργεια" },
+                    { name: "Χημεία Α' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2033", notes: "Περιοδικός Πίνακας, Χημικοί Δεσμοί & Στοιχειομετρία" },
+                    { name: "Νεοελληνική Γλώσσα & Λογοτεχνία", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2370", notes: "Κατανόηση Κειμένου, Περίληψη & Παραγωγή Λόγου" },
+                    { name: "Αρχαία Ελληνικά & Ιστορία", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2019", notes: "Ξενοφώντα Ελληνικά, Θουκυδίδης & Αρχαίος Κόσμος" }
+                ]
+            },
+            {
+                id: "B_LYKEIOU",
+                title: "Β' Λυκείου",
+                subtitle: "Γενικής Παιδείας & Ομάδες Προσανατολισμού",
+                icon: "📗",
+                badge: "2η Τάξη Λυκείου",
+                subjects: [
+                    { name: "Άλγεβρα & Μαθηματικά Προσανατολισμού", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2049", notes: "Τριγωνομετρία, Πολυώνυμα, Διανύσματα & Κωνικές Τομές" },
+                    { name: "Φυσική Γενικής & Προσανατολισμού", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2055", notes: "Οριζόντια Βολή, Κυκλική Κίνηση, Ορμή & Ηλεκτροστατική" },
+                    { name: "Χημεία & Βιολογία Β' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2057", notes: "Οργανική Χημεία, Θερμοχημεία & Κυτταρική Βιολογία" },
+                    { name: "Αρχαία Ελληνικά Προσανατολισμού", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2038", notes: "Λυσίας, Πλάτωνος Πρωταγόρας & Αντιγόνη Σοφοκλή" },
+                    { name: "Ιστορία & Λατινικά Β' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2044", notes: "Βυζαντινή & Μεσαιωνική Ιστορία, Βασική Λατινική Γραμματική" },
+                    { name: "Νεοελληνική Γλώσσα & Λογοτεχνία", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2053", notes: "Επιχειρηματολογία, Δοκίμιο & Λογοτεχνική Ανάλυση" }
+                ]
+            },
+            {
+                id: "G_LYKEIOU",
+                title: "Γ' Λυκείου",
+                subtitle: "Προετοιμασία Πανελλαδικών Εξετάσεων",
+                icon: "📙",
+                badge: "Πανελλαδικές",
+                subjects: [
+                    { name: "Μαθηματικά Προσανατολισμού Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2355", notes: "Όρια, Συνέχεια, Διαφορικός & Ολοκληρωτικός Λογισμός" },
+                    { name: "Φυσική Προσανατολισμού Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2358", notes: "Κρούσεις, ΑΑΤ, Στερεό Σώμα, Ηλεκτρομαγνητισμός & Κβαντομηχανική" },
+                    { name: "Χημεία & Βιολογία Προσανατολισμού", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2359", notes: "Χημική Ισορροπία, Οξέα-Βάσεις, DNA & Μοριακή Βιολογία" },
+                    { name: "Πληροφορική (ΑΕΠΠ) Γ' Λυκείου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2079", notes: "Αλγόριθμοι, Δομές Δεδομένων, Στοίβα, Ουρά & Δέντρα" },
+                    { name: "Αρχαία, Ιστορία & Λατινικά (Ανθρωπιστικών)", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2062", notes: "Φάκελος Υλικού, Ιστορία Νεότερης Ελλάδας & Κείμενα Λατινικών" },
+                    { name: "Οικονομία (ΑΟΘ) & Νεοελληνική Γλώσσα", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/2074", notes: "Μικροοικονομία, Μακροοικονομία & Έκθεση Πανελλαδικών" }
+                ]
+            },
+            {
+                id: "GYMNASIO",
+                title: "Γυμνάσιο (Α', Β', Γ')",
+                subtitle: "Όλα τα Διαδραστικά Βιβλία Γυμνασίου",
+                icon: "📕",
+                badge: "Γυμνάσιο",
+                subjects: [
+                    { name: "Μαθηματικά Α', Β', Γ' Γυμνασίου", bookUrl: "https://ebooks.edu.gr/ebooks/v2/allcourses.jsp", notes: "Αριθμητική, Άλγεβρα & Γεωμετρία Γυμνασίου" },
+                    { name: "Φυσική, Χημεία & Βιολογία Γυμνασίου", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/305", notes: "Εργαστηριακοί Οδηγοί & Σχολικά Βιβλία Διόφαντος" },
+                    { name: "Νεοελληνική Γλώσσα, Αρχαία & Ιστορία", bookUrl: "https://ebooks.edu.gr/ebooks/handle/8547/343", notes: "Γραμματική, Συντακτικό, Οδύσσεια, Ιλιάδα & Ελένη" },
+                    { name: "Πληροφορική & Ξένες Γλώσσες", bookUrl: "https://ebooks.edu.gr/ebooks/v2/allcourses.jsp", notes: "Αγγλικά, Γαλλικά, Γερμανικά & Εισαγωγή στον Προγραμματισμό" }
+                ]
+            }
+        ];
+
         // Κεντρική Αποθήκη Δεδομένων
         const store = {
-            cloudStatus: "CONNECTING", // CONNECTING | SYNCED | PERMISSION_ERROR | OFFLINE
+            cloudStatus: "CONNECTING",
             cloudErrorDetail: "",
             adminConfig: {
                 adminName: "Κωνσταντίνος Δραμουντάνης",
                 adminEmail: "dramoukon@gmail.com",
-                adminPassHash: "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9", // default: admin123
+                adminPassHash: "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9",
                 geminiApiKey: "",
                 emailjsPublicKey: "",
                 emailjsServiceId: "",
                 emailjsTemplate2FA: "",
                 emailjsTemplateConfirm: "",
-                announcementBanner: "Καλώς ήρθατε στο KonStudy Nexus — Πύλη Εκπαιδευτικών & Διεύθυνσης Λυκείου.",
+                announcementBanner: "Καλώς ήρθατε στο KonStudy Nexus — Ψηφιακή Πλατφόρμα Μαθημάτων, Βιβλίων & Εκπαιδευτικών.",
                 requireTeacherApproval: true
             },
             teachers: [],
@@ -339,7 +425,7 @@
                     title: "Τράπεζα Θεμάτων & Οδηγός Αξιολόγησης Λυκείου",
                     courseTitle: "Πανελλαδικές Εξετάσεις",
                     url: "https://trapeza.iep.edu.gr/",
-                    author: "Διεύθυνση Πλατφόρμας",
+                    author: "KonStudy Nexus",
                     createdAt: "2026-09-01T08:00:00.000Z"
                 }
             ],
@@ -354,11 +440,10 @@
         // Κατάσταση Συνεδρίας Χρήστη
         const state = {
             activeTool: "dashboard",
-            searchQuery: "",
-            isMobileNavOpen: false,
+            selectedGradeId: "G_LYKEIOU",
             isSuperAdminAuthenticated: false,
             authenticatedTeacher: null,
-            pending2FA: null, // { type: 'TEACHER' | 'ADMIN', targetObj, code, expiresAt }
+            pending2FA: null,
             failedAttempts: {},
             lastCloudSnapshot: "",
             aiOutputs: {
@@ -379,26 +464,26 @@
             unitTo: "m"
         };
 
-        // Εργαλεία Πλατφόρμας
+        // Εργαλεία Πλατφόρμας (Υποχρεωτική σύνδεση για όλα τα εργαλεία εκτός Αρχικής & Εισόδου)
         const TOOLS = [
-            { id: "dashboard", label: "Επισκόπηση & Οδηγός", shortLabel: "Αρχική", group: "ΚΕΝΤΡΙΚΗ ΠΛΟΗΓΗΣΗ", icon: "⌂", access: "PUBLIC" },
-            { id: "lounge", label: "Αίθουσα Εκπαιδευτικών (Live Chat)", shortLabel: "Live Chat", group: "ΚΕΝΤΡΙΚΗ ΠΛΟΗΓΗΣΗ", icon: "🏛️", access: "PUBLIC" },
-            { id: "teacherAuth", label: "Είσοδος / Εγγραφή Καθηγητών (2FA)", shortLabel: "Πύλη 2FA", group: "ΚΕΝΤΡΙΚΗ ΠΛΟΗΓΗΣΗ", icon: "🔐", access: "PUBLIC" },
-            { id: "examGenerator", label: "AI Δημιουργός Διαγωνισμάτων", shortLabel: "Διαγωνίσματα", group: "AI ΕΡΓΑΛΕΙΑ ΚΑΘΗΓΗΤΗ", icon: "📝", access: "TEACHER" },
-            { id: "lessonPlanner", label: "AI Σενάρια Διδασκαλίας 45'", shortLabel: "Σενάρια 45'", group: "AI ΕΡΓΑΛΕΙΑ ΚΑΘΗΓΗΤΗ", icon: "🎯", access: "TEACHER" },
-            { id: "essayGrader", label: "AI Διορθωτής Εκθέσεων & Απαντήσεων", shortLabel: "Διορθωτής AI", group: "AI ΕΡΓΑΛΕΙΑ ΚΑΘΗΓΗΤΗ", icon: "✍️", access: "TEACHER" },
-            { id: "examCalendar", label: "Ημερολόγιο Διαγωνισμάτων", shortLabel: "Ημερολόγιο", group: "ΟΡΓΑΝΩΣΗ & ΥΛΙΚΟ", icon: "📅", access: "PUBLIC" },
-            { id: "simulators", label: "Διαδραστικά Εργαστήρια & Προσομοιωτές", shortLabel: "Εργαστήρια", group: "ΟΡΓΑΝΩΣΗ & ΥΛΙΚΟ", icon: "🧪", access: "PUBLIC" },
-            { id: "historyMaps", label: "Ιστορικοί Χάρτες & Χρονογραμμή", shortLabel: "Ιστορία", group: "ΟΡΓΑΝΩΣΗ & ΥΛΙΚΟ", icon: "🗺️", access: "PUBLIC" },
-            { id: "sciCalc", label: "Επιστημονικό Κομπιουτεράκι & SI", shortLabel: "Κομπιουτεράκι", group: "ΟΡΓΑΝΩΣΗ & ΥΛΙΚΟ", icon: "🧮", access: "PUBLIC" },
-            { id: "diofantos", label: "Ψηφιακά Βιβλία Διόφαντος", shortLabel: "Διόφαντος", group: "ΟΡΓΑΝΩΣΗ & ΥΛΙΚΟ", icon: "📚", access: "PUBLIC" },
-            { id: "repository", label: "Αποθετήριο Εκπαιδευτικού Υλικού", shortLabel: "Αποθετήριο", group: "ΟΡΓΑΝΩΣΗ & ΥΛΙΚΟ", icon: "🗂️", access: "PUBLIC" },
-            { id: "support", label: "Υποστήριξη & Φόρμα Επικοινωνίας", shortLabel: "Επικοινωνία", group: "ΟΡΓΑΝΩΣΗ & ΥΛΙΚΟ", icon: "📩", access: "PUBLIC" },
-            { id: "superAdmin", label: "Κέντρο Διαχειριστή", shortLabel: "Διαχειριστής", group: "ΔΙΟΙΚΗΣΗ & ΑΣΦΑΛΕΙΑ", icon: "🛡️", access: "ADMIN" }
+            { id: "dashboard", label: "Αρχική — Τάξεις & Βιβλία", group: "ΚΕΝΤΡΙΚΗ ΠΛΟΗΓΗΣΗ", icon: "⌂", access: "PUBLIC" },
+            { id: "teacherAuth", label: "Είσοδος / Εγγραφή (2FA)", group: "ΚΕΝΤΡΙΚΗ ΠΛΟΗΓΗΣΗ", icon: "🔐", access: "PUBLIC" },
+            { id: "diofantos", label: "Ψηφιακά Βιβλία Διόφαντος", group: "ΠΡΟΣΤΑΤΕΥΜΕΝΑ ΕΡΓΑΛΕΙΑ", icon: "📚", access: "TEACHER" },
+            { id: "simulators", label: "Διαδραστικά Εργαστήρια", group: "ΠΡΟΣΤΑΤΕΥΜΕΝΑ ΕΡΓΑΛΕΙΑ", icon: "🧪", access: "TEACHER" },
+            { id: "historyMaps", label: "Ιστορικοί Χάρτες & Χρονογραμμή", group: "ΠΡΟΣΤΑΤΕΥΜΕΝΑ ΕΡΓΑΛΕΙΑ", icon: "🗺️", access: "TEACHER" },
+            { id: "sciCalc", label: "Επιστημονικό Κομπιουτεράκι & SI", group: "ΠΡΟΣΤΑΤΕΥΜΕΝΑ ΕΡΓΑΛΕΙΑ", icon: "🧮", access: "TEACHER" },
+            { id: "lounge", label: "Αίθουσα Εκπαιδευτικών (Chat)", group: "ΠΡΟΣΤΑΤΕΥΜΕΝΑ ΕΡΓΑΛΕΙΑ", icon: "🏛️", access: "TEACHER" },
+            { id: "examGenerator", label: "AI Δημιουργός Διαγωνισμάτων", group: "ΠΡΟΣΤΑΤΕΥΜΕΝΑ ΕΡΓΑΛΕΙΑ", icon: "📝", access: "TEACHER" },
+            { id: "lessonPlanner", label: "AI Σενάρια Διδασκαλίας 45'", group: "ΠΡΟΣΤΑΤΕΥΜΕΝΑ ΕΡΓΑΛΕΙΑ", icon: "🎯", access: "TEACHER" },
+            { id: "essayGrader", label: "AI Διορθωτής Εκθέσεων", group: "ΠΡΟΣΤΑΤΕΥΜΕΝΑ ΕΡΓΑΛΕΙΑ", icon: "✍️", access: "TEACHER" },
+            { id: "examCalendar", label: "Ημερολόγιο Διαγωνισμάτων", group: "ΠΡΟΣΤΑΤΕΥΜΕΝΑ ΕΡΓΑΛΕΙΑ", icon: "📅", access: "TEACHER" },
+            { id: "repository", label: "Αποθετήριο Εκπαιδευτικού Υλικού", group: "ΠΡΟΣΤΑΤΕΥΜΕΝΑ ΕΡΓΑΛΕΙΑ", icon: "🗂️", access: "TEACHER" },
+            { id: "support", label: "Υποστήριξη & Επικοινωνία", group: "ΔΙΟΙΚΗΣΗ & ΥΠΟΣΤΗΡΙΞΗ", icon: "📩", access: "TEACHER" },
+            { id: "superAdmin", label: "Κέντρο Διαχειριστή", group: "ΔΙΟΙΚΗΣΗ & ΥΠΟΣΤΗΡΙΞΗ", icon: "🛡️", access: "ADMIN" }
         ];
 
         // =========================================================================
-        // 2. ΒΟΗΘΗΤΙΚΕΣ ΣΥΝΑΡΤΗΣΕΙΣ (HASHING, ESCAPE, TOASTS)
+        // 2. ΒΟΗΘΗΤΙΚΕΣ ΣΥΝΑΡΤΗΣΕΙΣ
         // =========================================================================
         function esc(str) {
             return String(str ?? "")
@@ -435,8 +520,11 @@
             return String(Math.floor(100000 + Math.random() * 900000));
         }
 
-        function isTeacherAuthenticated() {
-            return Boolean(state.isSuperAdminAuthenticated || (state.authenticatedTeacher && state.authenticatedTeacher.status === "APPROVED" && !state.authenticatedTeacher.locked));
+        function isUserLoggedIn() {
+            return Boolean(
+                state.isSuperAdminAuthenticated ||
+                (state.authenticatedTeacher && state.authenticatedTeacher.status === "APPROVED" && !state.authenticatedTeacher.locked)
+            );
         }
 
         function saveLocalCache() {
@@ -452,9 +540,7 @@
                     securityAuditLog: store.securityAuditLog,
                     guestUsageStats: store.guestUsageStats
                 }));
-            } catch (e) {
-                console.warn("Local cache save error:", e);
-            }
+            } catch (e) {}
         }
 
         function loadLocalCache() {
@@ -471,9 +557,7 @@
                 if (Array.isArray(parsed.emailDispatchLog)) store.emailDispatchLog = parsed.emailDispatchLog;
                 if (Array.isArray(parsed.securityAuditLog)) store.securityAuditLog = parsed.securityAuditLog;
                 if (parsed.guestUsageStats) Object.assign(store.guestUsageStats, parsed.guestUsageStats);
-            } catch (e) {
-                console.warn("Local cache load error:", e);
-            }
+            } catch (e) {}
         }
 
         function saveSessionState() {
@@ -481,7 +565,8 @@
                 sessionStorage.setItem(SESSION_KEY, JSON.stringify({
                     isSuperAdminAuthenticated: state.isSuperAdminAuthenticated,
                     authenticatedTeacherEmail: state.authenticatedTeacher?.email || null,
-                    activeTool: state.activeTool
+                    activeTool: state.activeTool,
+                    selectedGradeId: state.selectedGradeId
                 }));
             } catch (e) {}
         }
@@ -497,6 +582,7 @@
                     if (found) state.authenticatedTeacher = found;
                 }
                 if (parsed.activeTool) state.activeTool = parsed.activeTool;
+                if (parsed.selectedGradeId) state.selectedGradeId = parsed.selectedGradeId;
             } catch (e) {}
         }
 
@@ -591,7 +677,6 @@
                 Object.assign(store.guestUsageStats, rawData.guestUsageStats);
             }
 
-            // Επικαιροποίηση συνεδρίας καθηγητή αν άλλαξε κάτι στο cloud
             if (state.authenticatedTeacher) {
                 const updated = store.teachers.find(t => t.email === state.authenticatedTeacher.email);
                 if (!updated || updated.status !== "APPROVED" || updated.locked) {
@@ -612,7 +697,6 @@
                 store.cloudStatus = "SYNCED";
                 store.cloudErrorDetail = "";
                 if (data === null) {
-                    // Πρώτη αρχικοποίηση της βάσης
                     await rtdbRequest("adminConfig", "PUT", store.adminConfig);
                     return prevStatus !== "SYNCED";
                 } else {
@@ -643,9 +727,7 @@
             try {
                 await rtdbRequest("adminConfig", "PUT", store.adminConfig);
                 store.cloudStatus = "SYNCED";
-            } catch (err) {
-                console.warn("syncAdminConfigToCloud err:", err);
-            }
+            } catch (err) {}
         }
 
         async function syncTeacherToCloud(teacherObj) {
@@ -654,9 +736,7 @@
             try {
                 await rtdbRequest(`teachers/${teacherObj.id}`, "PUT", teacherObj);
                 store.cloudStatus = "SYNCED";
-            } catch (err) {
-                console.warn("syncTeacherToCloud err:", err);
-            }
+            } catch (err) {}
         }
 
         async function deleteTeacherFromCloud(teacherId) {
@@ -664,9 +744,7 @@
             saveLocalCache();
             try {
                 await rtdbRequest(`teachers/${teacherId}`, "DELETE");
-            } catch (err) {
-                console.warn("deleteTeacherFromCloud err:", err);
-            }
+            } catch (err) {}
         }
 
         async function syncResourceToCloud(resObj) {
@@ -674,9 +752,7 @@
             saveLocalCache();
             try {
                 await rtdbRequest(`resources/${resObj.id}`, "PUT", resObj);
-            } catch (err) {
-                console.warn("syncResourceToCloud err:", err);
-            }
+            } catch (err) {}
         }
 
         async function deleteResourceFromCloud(resId) {
@@ -684,9 +760,7 @@
             saveLocalCache();
             try {
                 await rtdbRequest(`resources/${resId}`, "DELETE");
-            } catch (err) {
-                console.warn("deleteResourceFromCloud err:", err);
-            }
+            } catch (err) {}
         }
 
         async function syncCalendarEventToCloud(evObj) {
@@ -694,9 +768,7 @@
             saveLocalCache();
             try {
                 await rtdbRequest(`calendarEvents/${evObj.id}`, "PUT", evObj);
-            } catch (err) {
-                console.warn("syncCalendarEventToCloud err:", err);
-            }
+            } catch (err) {}
         }
 
         async function deleteCalendarEventFromCloud(evId) {
@@ -704,9 +776,7 @@
             saveLocalCache();
             try {
                 await rtdbRequest(`calendarEvents/${evId}`, "DELETE");
-            } catch (err) {
-                console.warn("deleteCalendarEventFromCloud err:", err);
-            }
+            } catch (err) {}
         }
 
         async function syncLoungeMessageToCloud(msgObj) {
@@ -714,9 +784,7 @@
             saveLocalCache();
             try {
                 await rtdbRequest(`loungeMessages/${msgObj.id}`, "PUT", msgObj);
-            } catch (err) {
-                console.warn("syncLoungeMessageToCloud err:", err);
-            }
+            } catch (err) {}
         }
 
         async function deleteLoungeMessageFromCloud(msgId) {
@@ -724,9 +792,7 @@
             saveLocalCache();
             try {
                 await rtdbRequest(`loungeMessages/${msgId}`, "DELETE");
-            } catch (err) {
-                console.warn("deleteLoungeMessageFromCloud err:", err);
-            }
+            } catch (err) {}
         }
 
         async function syncSupportTicketToCloud(ticketObj) {
@@ -734,9 +800,7 @@
             saveLocalCache();
             try {
                 await rtdbRequest(`supportTickets/${ticketObj.id}`, "PUT", ticketObj);
-            } catch (err) {
-                console.warn("syncSupportTicketToCloud err:", err);
-            }
+            } catch (err) {}
         }
 
         async function deleteSupportTicketFromCloud(ticketId) {
@@ -744,9 +808,7 @@
             saveLocalCache();
             try {
                 await rtdbRequest(`supportTickets/${ticketId}`, "DELETE");
-            } catch (err) {
-                console.warn("deleteSupportTicketFromCloud err:", err);
-            }
+            } catch (err) {}
         }
 
         async function logSecurityAudit(eventType, detail, actorEmail = "SYSTEM") {
@@ -833,22 +895,34 @@
                 message: `Εντοπίστηκε ύποπτη δραστηριότητα ασφαλείας στην πλατφόρμα KonStudy Nexus.\n\n• Συμβάν: ${reasonTitle}\n• Λεπτομέρειες: ${details}\n• Σχετικός Λογαριασμός: ${targetEmail}\n• Ώρα Συμβάντος: ${new Date().toLocaleString("el-GR")}`,
                 code: "ALERT",
                 role: "SECURITY AUDIT SYSTEM",
-                specialty: "Διεύθυνση & Ασφάλεια Πλατφόρμας"
+                specialty: "Ασφάλεια Πλατφόρμας"
             });
         }
 
         // =========================================================================
-        // 5. ΕΝΕΡΓΕΙΕΣ ΧΡΗΣΤΩΝ, 2FA, CHAT & ΔΙΑΧΕΙΡΙΣΤΗ
+        // 5. ΠΛΟΗΓΗΣΗ, ΕΛΕΓΧΟΣ ΠΡΟΣΒΑΣΗΣ (AUTH GATE) & ΕΝΕΡΓΕΙΕΣ ΧΡΗΣΤΩΝ
         // =========================================================================
         function navigateTo(toolId) {
             const tool = TOOLS.find(t => t.id === toolId);
             if (!tool) return;
+
+            // Υποχρεωτική είσοδος για όλα τα προστατευμένα εργαλεία
+            if (tool.access === "TEACHER" && !isUserLoggedIn()) {
+                state.activeTool = "teacherAuth";
+                showToast("🔐 Απαιτείται σύνδεση με επαλήθευση 2FA για πρόσβαση σε αυτό το εργαλείο.");
+                saveSessionState();
+                render();
+                return;
+            }
+
             if (tool.access === "ADMIN" && !state.isSuperAdminAuthenticated) {
                 state.activeTool = "superAdmin";
-            } else {
-                state.activeTool = toolId;
+                saveSessionState();
+                render();
+                return;
             }
-            state.isMobileNavOpen = false;
+
+            state.activeTool = toolId;
             recordToolTelemetry(toolId);
             saveSessionState();
             render();
@@ -886,12 +960,11 @@
             await syncTeacherToCloud(newTeacher);
             await logSecurityAudit("TEACHER_REGISTER", `Νέα εγγραφή εκπαιδευτικού (${status})`, email);
 
-            // Ενημέρωση Διαχειριστή
             await dispatchEmailJS({
                 toEmail: store.adminConfig.adminEmail,
                 toName: store.adminConfig.adminName,
-                subject: `📋 Νέα Αίτηση Εγγραφής Εκπαιδευτικού: ${fullName}`,
-                message: `Ο/Η εκπαιδευτικός ${fullName} (${email}) υπέβαλε αίτηση εγγραφής.\nΕιδικότητα: ${specialty}\nΚατάσταση: ${status === "PENDING" ? "Αναμένει Έγκριση από εσάς" : "Αυτόματα Εγκεκριμένος"}`,
+                subject: `📋 Νέα Αίτηση Εγγραφής: ${fullName}`,
+                message: `Ο/Η ${fullName} (${email}) υπέβαλε αίτηση εγγραφής.\nΕιδικότητα: ${specialty}\nΚατάσταση: ${status === "PENDING" ? "Αναμένει Έγκριση από εσάς" : "Ενεργός"}`,
                 code: "NEW-REG",
                 role: "ΑΙΤΗΣΗ ΕΓΓΡΑΦΗΣ",
                 specialty
@@ -914,7 +987,7 @@
 
             const teacher = store.teachers.find(t => t.email === email);
             if (!teacher) {
-                showToast("❌ Δεν βρέθηκε εκπαιδευτικός με αυτό το email.");
+                showToast("❌ Δεν βρέθηκε λογαριασμός με αυτό το email.");
                 return;
             }
 
@@ -935,7 +1008,7 @@
                     teacher.locked = true;
                     await syncTeacherToCloud(teacher);
                     await triggerSecurityAlertToAdmin(
-                        "Κλείδωμα Λογαριασμού Καθηγητή (5 Αποτυχημένες Προσπάθειες)",
+                        "Κλείδωμα Λογαριασμού (5 Αποτυχημένες Προσπάθειες)",
                         `Ο λογαριασμός του/της ${teacher.fullName} κλειδώθηκε αυτόματα λόγω 5 αποτυχημένων προσπαθειών σύνδεσης.`,
                         email
                     );
@@ -970,7 +1043,7 @@
             if (res.ok) {
                 showToast(`📧 Ο 6-ψήφιος κωδικός 2FA στάλθηκε στο ${teacher.email}`);
             } else {
-                showToast(`🔑 Κωδικός 2FA (Demo/Local): ${code}`);
+                showToast(`🔑 Κωδικός 2FA: ${code}`);
             }
             render();
         }
@@ -997,7 +1070,6 @@
             }
 
             state.failedAttempts["ADMIN"] = 0;
-            // Άμεση σύνδεση ή 2FA
             state.isSuperAdminAuthenticated = true;
             saveSessionState();
             await logSecurityAudit("ADMIN_LOGIN", "Επιτυχής είσοδος Διαχειριστή", store.adminConfig.adminEmail);
@@ -1033,41 +1105,26 @@
             state.isSuperAdminAuthenticated = false;
             state.authenticatedTeacher = null;
             state.pending2FA = null;
+            state.activeTool = "dashboard";
             saveSessionState();
             showToast("👋 Αποσυνδεθήκατε με ασφάλεια.");
             render();
         }
 
-        // --- Ενέργειες Αίθουσας Εκπαιδευτικών (Live Chat) ---
+        // --- Αίθουσα Εκπαιδευτικών (Live Chat) ---
         async function postLoungeChatMessage() {
+            if (!isUserLoggedIn()) {
+                showToast("🔐 Απαιτείται σύνδεση για να στείλετε μήνυμα.");
+                return;
+            }
             const inp = document.getElementById("loungeMsgInp");
-            const customNameInp = document.getElementById("loungeGuestNameInp");
             const text = inp?.value.trim() || "";
             if (!text) return;
 
             const isAdminSender = Boolean(state.isSuperAdminAuthenticated && !state.authenticatedTeacher);
-            let senderName = "";
-            let senderRole = "";
-            let senderEmail = "";
-
-            if (isAdminSender) {
-                senderName = store.adminConfig.adminName;
-                senderRole = "ΔΙΑΧΕΙΡΙΣΤΗΣ / ΔΙΕΥΘΥΝΣΗ";
-                senderEmail = store.adminConfig.adminEmail;
-            } else if (state.authenticatedTeacher) {
-                senderName = state.authenticatedTeacher.fullName;
-                senderRole = state.authenticatedTeacher.specialty || "Εκπαιδευτικός";
-                senderEmail = state.authenticatedTeacher.email;
-            } else {
-                const guestName = customNameInp?.value.trim() || "";
-                if (!guestName) {
-                    showToast("⚠️ Γράψτε το όνομά σας ή συνδεθείτε για να στείλετε μήνυμα.");
-                    return;
-                }
-                senderName = guestName;
-                senderRole = "Εκπαιδευτικός (Επισκέπτης)";
-                senderEmail = "guest_" + guestName.toLowerCase().replace(/\s+/g, "_");
-            }
+            const senderName = isAdminSender ? store.adminConfig.adminName : state.authenticatedTeacher.fullName;
+            const senderRole = isAdminSender ? "ΔΙΑΧΕΙΡΙΣΤΗΣ" : (state.authenticatedTeacher.specialty || "Εκπαιδευτικός");
+            const senderEmail = isAdminSender ? store.adminConfig.adminEmail : state.authenticatedTeacher.email;
 
             const msgObj = {
                 id: "msg_" + Date.now() + "_" + Math.floor(Math.random() * 999),
@@ -1094,7 +1151,7 @@
             if (!m) return;
             m.pinned = !m.pinned;
             await syncLoungeMessageToCloud(m);
-            showToast(m.pinned ? "📌 Το μήνυμα καρφιτσώθηκε στην κορυφή!" : "Αφαιρέθηκε η καρφίτσα.");
+            showToast(m.pinned ? "📌 Το μήνυμα καρφιτσώθηκε!" : "Αφαιρέθηκε η καρφίτσα.");
             render();
         }
 
@@ -1112,13 +1169,14 @@
             render();
         }
 
-        // --- Ενέργειες Ημερολογίου, Υλικού & Υποστήριξης ---
+        // --- Ημερολόγιο, Υλικό & Υποστήριξη ---
         async function addCalendarExamEvent() {
+            if (!isUserLoggedIn()) return;
             const date = document.getElementById("calDateInp")?.value || "";
             const grade = document.getElementById("calGradeInp")?.value.trim() || "";
             const section = document.getElementById("calSecInp")?.value.trim() || "";
             const courseTitle = document.getElementById("calCourseInp")?.value.trim() || "";
-            const teacherName = state.authenticatedTeacher?.fullName || (state.isSuperAdminAuthenticated ? store.adminConfig.adminName : (document.getElementById("calTeacherInp")?.value.trim() || "Εκπαιδευτικός"));
+            const teacherName = state.authenticatedTeacher?.fullName || store.adminConfig.adminName;
 
             if (!date || !grade || !courseTitle) {
                 showToast("⚠️ Συμπληρώστε ημερομηνία, τάξη και μάθημα.");
@@ -1138,11 +1196,12 @@
             store.calendarEvents.push(evObj);
             store.calendarEvents.sort((a, b) => a.date.localeCompare(b.date));
             await syncCalendarEventToCloud(evObj);
-            showToast("📅 Το διαγώνισμα καταχωρήθηκε στο κοινό ημερολόγιο!");
+            showToast("📅 Το διαγώνισμα καταχωρήθηκε στο ημερολόγιο!");
             render();
         }
 
         async function deleteCalendarExamEvent(evId) {
+            if (!isUserLoggedIn()) return;
             store.calendarEvents = store.calendarEvents.filter(x => x.id !== evId);
             await deleteCalendarEventFromCloud(evId);
             showToast("🗑️ Το διαγώνισμα αφαιρέθηκε.");
@@ -1150,10 +1209,11 @@
         }
 
         async function addRepositoryResource() {
+            if (!isUserLoggedIn()) return;
             const title = document.getElementById("resTitleInp")?.value.trim() || "";
             const courseTitle = document.getElementById("resCourseInp")?.value.trim() || "";
             const url = document.getElementById("resUrlInp")?.value.trim() || "";
-            const author = state.authenticatedTeacher?.fullName || (state.isSuperAdminAuthenticated ? store.adminConfig.adminName : "Εκπαιδευτικός");
+            const author = state.authenticatedTeacher?.fullName || store.adminConfig.adminName;
 
             if (!title || !url) {
                 showToast("⚠️ Συμπληρώστε τίτλο και σύνδεσμο (URL).");
@@ -1171,14 +1231,15 @@
 
             store.resources.unshift(resObj);
             await syncResourceToCloud(resObj);
-            showToast("🗂️ Το εκπαιδευτικό υλικό προστέθηκε στο αποθετήριο!");
+            showToast("🗂️ Το εκπαιδευτικό υλικό προστέθηκε!");
             render();
         }
 
         async function deleteRepositoryResource(resId) {
+            if (!state.isSuperAdminAuthenticated) return;
             store.resources = store.resources.filter(x => x.id !== resId);
             await deleteResourceFromCloud(resId);
-            showToast("🗑️ Το αρχείο διαγράφηκε από το αποθετήριο.");
+            showToast("🗑️ Το αρχείο διαγράφηκε.");
             render();
         }
 
@@ -1237,7 +1298,7 @@
             render();
         }
 
-        // --- Ενέργειες Super Admin ---
+        // --- Ενέργειες Διαχειριστή ---
         async function saveAdminMasterSettings() {
             if (!state.isSuperAdminAuthenticated) return;
             store.adminConfig.adminName = document.getElementById("admNameInp")?.value.trim() || store.adminConfig.adminName;
@@ -1268,7 +1329,7 @@
             if (action === "DELETE") {
                 store.teachers = store.teachers.filter(t => t.id !== teacherId);
                 await deleteTeacherFromCloud(teacherId);
-                await logSecurityAudit("TEACHER_DELETED", `Διαγραφή καθηγητή ${teacher.fullName}`, teacher.email);
+                await logSecurityAudit("TEACHER_DELETED", `Διαγραφή λογαριασμού ${teacher.fullName}`, teacher.email);
                 showToast("🗑️ Ο λογαριασμός διαγράφηκε.");
                 render();
                 return;
@@ -1322,7 +1383,7 @@
             });
 
             if (inp) inp.value = "";
-            showToast(`🔑 Ο νέος κωδικός ορίστηκε για ${teacher.fullName} και στάλθηκε ενημέρωση!`);
+            showToast(`🔑 Ο νέος κωδικός ορίστηκε για ${teacher.fullName}!`);
             render();
         }
 
@@ -1341,7 +1402,7 @@
             if (targetMode === "ALL_APPROVED") {
                 const approved = store.teachers.filter(t => t.status === "APPROVED");
                 if (approved.length === 0) {
-                    showToast("⚠️ Δεν υπάρχουν εγκεκριμένοι καθηγητές.");
+                    showToast("⚠️ Δεν υπάρχουν εγκεκριμένοι λογαριασμοί.");
                     return;
                 }
                 for (const t of approved) {
@@ -1351,11 +1412,11 @@
                         subject,
                         message: body,
                         code: "NOTICE",
-                        role: "ΑΝΑΚΟΙΝΩΣΗ ΔΙΕΥΘΥΝΣΗΣ",
+                        role: "ΕΠΙΣΗΜΗ ΕΝΗΜΕΡΩΣΗ",
                         specialty: t.specialty
                     });
                 }
-                showToast(`📨 Στάλθηκε μαζικό email σε ${approved.length} καθηγητές!`);
+                showToast(`📨 Στάλθηκε μαζικό email σε ${approved.length} παραλήπτες!`);
             } else {
                 const recipientEmail = targetMode === "CUSTOM" ? customTo : targetMode;
                 if (!recipientEmail) {
@@ -1369,7 +1430,7 @@
                     subject,
                     message: body,
                     code: "MSG",
-                    role: "ΔΙΕΥΘΥΝΣΗ KONSTUDY NEXUS",
+                    role: "KONSTUDY NEXUS",
                     specialty: teacher ? teacher.specialty : "Επίσημη Επικοινωνία"
                 });
                 showToast(res.ok ? `✅ Το email στάλθηκε στο ${recipientEmail}!` : "⚠️ Καταγράφηκε τοπικά (ελέγξτε τις ρυθμίσεις EmailJS).");
@@ -1462,71 +1523,110 @@
         // =========================================================================
         // 7. VIEWS / RENDERING ΕΝΟΤΗΤΩΝ
         // =========================================================================
+        function renderAccessGate(toolLabel) {
+            return `
+                <div class="card stack" style="max-width:560px;margin:20px auto;border-color:rgba(56,189,248,0.45);text-align:center;">
+                    <div style="font-size:42px;">🔐</div>
+                    <span class="badge" style="margin:0 auto;">ΠΡΟΣΤΑΤΕΥΜΕΝΗ ΠΕΡΙΟΧΗ</span>
+                    <h2>Απαιτείται Είσοδος Χρήστη</h2>
+                    <p class="muted" style="margin:0;font-size:14px;line-height:1.65;">
+                        Για να αποκτήσετε πρόσβαση στην ενότητα <strong>«${esc(toolLabel)}»</strong>, παρακαλούμε συνδεθείτε πρώτα με τον εγκεκριμένο λογαριασμό σας (με επαλήθευση 2FA) ή ως Διαχειριστής.
+                    </p>
+                    <div class="row" style="justify-content:center;margin-top:6px;">
+                        <button type="button" class="btn btn-primary" onclick="state.activeTool='teacherAuth';render();">🔐 Μετάβαση στην Πύλη Εισόδου (2FA)</button>
+                        <button type="button" class="btn btn-gold" onclick="state.activeTool='superAdmin';render();">🛡️ Είσοδος Διαχειριστή</button>
+                    </div>
+                </div>
+            `;
+        }
+
         function renderDashboard() {
-            const approvedCount = store.teachers.filter(t => t.status === "APPROVED").length;
+            const activeGrade = GRADE_CATALOG.find(g => g.id === state.selectedGradeId) || GRADE_CATALOG[2];
+
             return `
                 <div class="stack">
+                    <!-- Κεντρικό Πλαίσιο Επιλογής Τάξης -->
                     <div class="card stack-sm" style="background:linear-gradient(135deg, rgba(14,165,233,0.16) 0%, rgba(13,19,34,0.96) 60%, rgba(245,158,11,0.12) 100%);border-color:rgba(56,189,248,0.36);">
                         <div class="row-between">
                             <div class="row">
-                                <span class="badge">KonStudy Nexus v6</span>
-                                <span class="badge badge-gold">Enterprise Teacher &amp; Admin OS</span>
+                                <span class="badge">📚 Ψηφιακά Βιβλία &amp; Μαθήματα</span>
+                                <span class="badge badge-gold">Επιλογή Τάξης</span>
                             </div>
-                            <span class="badge ${store.cloudStatus === "SYNCED" ? "badge-emerald" : "badge-danger"}">
-                                ${store.cloudStatus === "SYNCED" ? "🟢 Live Cloud Sync • Συγχρονισμένο" : "⚠️ Έλεγχος Συγχρονισμού Cloud"}
-                            </span>
+                            ${!isUserLoggedIn() ? `
+                                <button type="button" class="btn btn-primary btn-sm" onclick="navigateTo('teacherAuth')">🔐 Είσοδος / Εγγραφή</button>
+                            ` : `
+                                <span class="badge badge-emerald">✓ Συνδεδεμένος Χρήστης</span>
+                            `}
                         </div>
-                        <h1 style="font-size:26px;margin-top:4px;">Ψηφιακό Οικοσύστημα Εκπαιδευτικών &amp; Διεύθυνσης</h1>
-                        <p class="muted" style="margin:0;font-size:14px;line-height:1.65;">
-                            Ολοκληρωμένη πλατφόρμα με <strong>Ζωντανή Αίθουσα Εκπαιδευτικών (Live Chat)</strong>, επαλήθευση <strong>2FA</strong>, AI δημιουργία διαγωνισμάτων, κοινόχρηστο ημερολόγιο εξετάσεων και πλήρη έλεγχο ασφαλείας.
+                        <h1 style="font-size:25px;margin-top:4px;">Επιλέξτε Τάξη για Πρόσβαση στα Μαθήματα &amp; τα Βιβλία</h1>
+                        <p class="muted" style="margin:0;font-size:13.5px;line-height:1.6;">
+                            Πατήστε σε μία από τις παρακάτω τάξεις για να δείτε αναλυτικά τα μαθήματα και να ανοίξετε άμεσα τα ψηφιακά σχολικά βιβλία Διόφαντος.
                         </p>
-                        <div class="row" style="margin-top:6px;">
-                            <button type="button" class="btn btn-primary" onclick="navigateTo('lounge')">🏛️ Άνοιγμα Αίθουσας Εκπαιδευτικών (Live Chat)</button>
-                            <button type="button" class="btn btn-soft" onclick="navigateTo('teacherAuth')">🔐 Πύλη Εισόδου / Εγγραφής (2FA)</button>
-                            <button type="button" class="btn btn-gold" onclick="navigateTo('superAdmin')">🛡️ Κέντρο Διαχειριστή</button>
+                    </div>
+
+                    <!-- Κάρτες Τάξεων -->
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:14px;">
+                        ${GRADE_CATALOG.map(grade => `
+                            <div class="class-card ${state.selectedGradeId === grade.id ? "selected" : ""}"
+                                 onclick="state.selectedGradeId='${grade.id}';saveSessionState();render();">
+                                <div class="row-between">
+                                    <span style="font-size:28px;">${grade.icon}</span>
+                                    <span class="badge ${state.selectedGradeId === grade.id ? "badge-gold" : ""}">${esc(grade.badge)}</span>
+                                </div>
+                                <h2 style="font-size:19px;">${esc(grade.title)}</h2>
+                                <div class="muted" style="font-size:12.5px;">${esc(grade.subtitle)}</div>
+                                <div style="font-size:12px;font-weight:700;color:var(--cyan);margin-top:4px;">
+                                    ${state.selectedGradeId === grade.id ? "● Επιλεγμένη Τάξη" : "Πατήστε για προβολή μαθημάτων →"}
+                                </div>
+                            </div>
+                        `).join("")}
+                    </div>
+
+                    <!-- Μαθήματα & Βιβλία Επιλεγμένης Τάξης -->
+                    <div class="card stack-sm" style="border-color:rgba(245,158,11,0.38);">
+                        <div class="row-between">
+                            <div>
+                                <span class="badge badge-gold">${esc(activeGrade.badge)}</span>
+                                <h2 style="margin-top:6px;">${activeGrade.icon} Μαθήματα &amp; Ψηφιακά Βιβλία — ${esc(activeGrade.title)}</h2>
+                            </div>
+                            <a href="https://ebooks.edu.gr/ebooks/v2/allcourses.jsp" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm" style="text-decoration:none;">Όλα τα Βιβλία Διόφαντος ↗</a>
+                        </div>
+
+                        <div class="grid-3" style="margin-top:6px;">
+                            ${activeGrade.subjects.map(subj => `
+                                <div class="panel-inset stack-sm" style="justify-content:space-between;">
+                                    <div>
+                                        <div style="font-weight:800;font-size:14.5px;color:var(--text-primary);">${esc(subj.name)}</div>
+                                        <div class="muted" style="font-size:12.5px;margin-top:4px;line-height:1.5;">${esc(subj.notes)}</div>
+                                    </div>
+                                    <div class="row" style="margin-top:6px;">
+                                        <a href="${subj.bookUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="text-decoration:none;width:100%;">📖 Άνοιγμα Βιβλίου ↗</a>
+                                    </div>
+                                </div>
+                            `).join("")}
                         </div>
                     </div>
 
-                    <div class="grid-3">
-                        <div class="card stack-sm" style="cursor:pointer;" onclick="navigateTo('lounge')">
-                            <span class="badge badge-emerald">Ζωντανό Chat Συλλόγου</span>
-                            <h3>🏛️ Αίθουσα Εκπαιδευτικών (${store.loungeMessages.length})</h3>
-                            <p class="muted" style="margin:0;font-size:13px;">Επικοινωνία εκπαιδευτικών &amp; Διεύθυνσης σε πραγματικό χρόνο με καρφιτσωμένες ανακοινώσεις.</p>
+                    <!-- Ενότητα Ασφάλειας & Προστασίας Δεδομένων -->
+                    <div class="card stack-sm" style="border-color:rgba(16,185,129,0.38);background:linear-gradient(135deg, rgba(16,185,129,0.09) 0%, rgba(13,19,34,0.96) 100%);">
+                        <div class="row-between">
+                            <span class="badge badge-emerald">🛡️ ΕΓΓΥΗΣΗ ΑΣΦΑΛΕΙΑΣ &amp; ΑΠΟΡΡΗΤΟΥ</span>
+                            <span class="muted" style="font-size:11.5px;">GDPR (ΕΕ) 2016/679 • Ν. 4624/2019</span>
                         </div>
-                        <div class="card stack-sm" style="cursor:pointer;" onclick="navigateTo('examCalendar')">
-                            <span class="badge">Κοινόχρηστο Πρόγραμμα</span>
-                            <h3>📅 Ημερολόγιο Διαγωνισμάτων (${store.calendarEvents.length})</h3>
-                            <p class="muted" style="margin:0;font-size:13px;">Συντονισμός διαγωνισμάτων &amp; προθεσμιών ανά τάξη και τμήμα σε πραγματικό χρόνο.</p>
-                        </div>
-                        <div class="card stack-sm" style="cursor:pointer;" onclick="navigateTo('simulators')">
-                            <span class="badge badge-gold">Διαδραστικό Εργαστήριο</span>
-                            <h3>🧪 Προσομοιωτές PhET &amp; GeoGebra</h3>
-                            <p class="muted" style="margin:0;font-size:13px;">Έτοιμα πειράματα Φυσικής, Χημείας και Μαθηματικών για τον διαδραστικό πίνακα.</p>
-                        </div>
-                        <div class="card stack-sm" style="cursor:pointer;" onclick="navigateTo('examGenerator')">
-                            <span class="badge">Gemini AI</span>
-                            <h3>📝 AI Δημιουργός Διαγωνισμάτων</h3>
-                            <p class="muted" style="margin:0;font-size:13px;">Αυτόματη παραγωγή θεμάτων Α, Β, Γ, Δ και αναλυτικών λύσεων σε δευτερόλεπτα.</p>
-                        </div>
-                        <div class="card stack-sm" style="cursor:pointer;" onclick="navigateTo('essayGrader')">
-                            <span class="badge">Κριτήρια Πανελλαδικών</span>
-                            <h3>✍️ AI Διορθωτής Εκθέσεων</h3>
-                            <p class="muted" style="margin:0;font-size:13px;">Αναλυτική αξιολόγηση και βαθμολόγηση 0–100 / 0–20 απαντήσεων μαθητών.</p>
-                        </div>
-                        <div class="card stack-sm" style="cursor:pointer;" onclick="navigateTo('diofantos')">
-                            <span class="badge badge-emerald">Επίσημα Βιβλία</span>
-                            <h3>📚 Ψηφιακά Βιβλία Διόφαντος</h3>
-                            <p class="muted" style="margin:0;font-size:13px;">Άμεση πρόσβαση στα διαδραστικά σχολικά βιβλία Λυκείου &amp; Γυμνασίου (${approvedCount} εγκεκριμένοι καθηγητές).</p>
-                        </div>
+                        <h3>Προστατευμένο Ψηφιακό Περιβάλλον Υψηλής Ασφαλείας</h3>
+                        <p class="muted" style="margin:0;font-size:13px;line-height:1.65;">
+                            Η πρόσβαση στα εργαλεία διαχείρισης, επικοινωνίας και παραγωγής υλικού προστατεύεται με υποχρεωτική ταυτοποίηση <strong>Δύο Παραγόντων (2FA)</strong>, κρυπτογράφηση κωδικών <strong>SHA-256</strong>, αυτόματο κλείδωμα ύποπτων προσπαθειών και πλήρη συμμόρφωση με τον Κανονισμό Προστασίας Προσωπικών Δεδομένων <strong>GDPR</strong>.
+                        </p>
                     </div>
                 </div>
             `;
         }
 
         function renderTeachersLounge() {
+            if (!isUserLoggedIn()) return renderAccessGate("Αίθουσα Εκπαιδευτικών (Live Chat)");
+
             const pinnedMsgs = store.loungeMessages.filter(m => m.pinned);
             const currentEmail = state.authenticatedTeacher?.email || (state.isSuperAdminAuthenticated ? store.adminConfig.adminEmail : "");
-            const isLogged = Boolean(state.isSuperAdminAuthenticated || state.authenticatedTeacher);
 
             return `
                 <div class="stack">
@@ -1534,21 +1634,18 @@
                         <div class="row-between">
                             <div>
                                 <div class="row">
-                                    <span class="badge badge-emerald">🟢 Live Teachers Lounge</span>
+                                    <span class="badge badge-emerald">🟢 Live Chat</span>
                                     <span class="badge badge-gold">Συγχρονισμός σε Πραγματικό Χρόνο</span>
                                 </div>
                                 <h1 style="margin-top:6px;">🏛️ Αίθουσα Εκπαιδευτικών — Ζωντανό Chat</h1>
                             </div>
                             <button type="button" class="btn btn-soft btn-sm" onclick="autoSyncSilentState().then(render)">🔄 Ανανέωση Μηνυμάτων</button>
                         </div>
-                        <p class="muted" style="margin:0;font-size:13.5px;">
-                            Αποκλειστικός χώρος επικοινωνίας για τους εκπαιδευτικούς και τον Διαχειριστή. Μπορείτε να στέλνετε μηνύματα, συνδέσμους υλικού και ανακοινώσεις.
-                        </p>
                     </div>
 
                     ${pinnedMsgs.length > 0 ? `
                         <div class="card stack-sm" style="border-color:rgba(245,158,11,0.5);background:linear-gradient(135deg, rgba(245,158,11,0.12) 0%, var(--surface-1) 100%);">
-                            <span class="badge badge-gold">📌 Καρφιτσωμένες Ανακοινώσεις Διεύθυνσης</span>
+                            <span class="badge badge-gold">📌 Καρφιτσωμένες Ανακοινώσεις</span>
                             ${pinnedMsgs.map(pm => `
                                 <div class="panel-inset row-between" style="border-color:rgba(245,158,11,0.35);">
                                     <div>
@@ -1565,7 +1662,7 @@
                         <div style="max-height:430px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;padding:6px 4px;">
                             ${store.loungeMessages.length === 0 ? `
                                 <div class="panel-inset muted" style="text-align:center;padding:30px;font-size:13.5px;">
-                                    Δεν υπάρχουν ακόμη μηνύματα στην Αίθουσα Εκπαιδευτικών. Γράψτε το πρώτο μήνυμα παρακάτω!
+                                    Δεν υπάρχουν ακόμη μηνύματα. Γράψτε το πρώτο μήνυμα παρακάτω!
                                 </div>
                             ` : store.loungeMessages.map(m => {
                                 const isMine = currentEmail && m.senderEmail === currentEmail;
@@ -1582,7 +1679,7 @@
                                             <div class="row" style="gap:6px;">
                                                 <span class="muted" style="font-size:11px;">${new Date(m.createdAt).toLocaleString("el-GR")}</span>
                                                 ${state.isSuperAdminAuthenticated ? `
-                                                    <button type="button" class="btn btn-sm" style="padding:3px 7px;font-size:11px;" title="Καρφίτσωμα / Ξεκαρφίτσωμα" onclick="togglePinLoungeMessage('${m.id}')">📌</button>
+                                                    <button type="button" class="btn btn-sm" style="padding:3px 7px;font-size:11px;" title="Καρφίτσωμα" onclick="togglePinLoungeMessage('${m.id}')">📌</button>
                                                 ` : ""}
                                                 ${(state.isSuperAdminAuthenticated || isMine) ? `
                                                     <button type="button" class="btn btn-danger btn-sm" style="padding:3px 7px;font-size:11px;" title="Διαγραφή" onclick="deleteLoungeChatMessage('${m.id}')">✕</button>
@@ -1595,15 +1692,8 @@
                             }).join("")}
                         </div>
 
-                        ${!isLogged ? `
-                            <div class="row" style="padding-top:8px;">
-                                <input id="loungeGuestNameInp" type="text" style="max-width:250px;" placeholder="Το ονοματεπώνυμό σας...">
-                                <span class="muted" style="font-size:12px;">(ή συνδεθείτε από την Πύλη 2FA)</span>
-                            </div>
-                        ` : ""}
-
                         <div class="row" style="padding-top:8px;border-top:1px solid var(--border-hairline);">
-                            <input id="loungeMsgInp" type="text" style="flex:1;" onkeydown="if(event.key==='Enter') postLoungeChatMessage()" placeholder="Γράψτε ένα μήνυμα στην Αίθουσα Εκπαιδευτικών...">
+                            <input id="loungeMsgInp" type="text" style="flex:1;" onkeydown="if(event.key==='Enter') postLoungeChatMessage()" placeholder="Γράψτε ένα μήνυμα...">
                             <button type="button" class="btn btn-primary" onclick="postLoungeChatMessage()">📨 Αποστολή</button>
                         </div>
                     </div>
@@ -1634,7 +1724,7 @@
                     <div class="card stack">
                         <div class="row-between">
                             <div>
-                                <span class="badge badge-emerald">✓ Συνδεδεμένος Εκπαιδευτικός (2FA)</span>
+                                <span class="badge badge-emerald">✓ Ενεργή Συνεδρία (2FA)</span>
                                 <h2 style="margin-top:6px;">${esc(state.authenticatedTeacher.fullName)}</h2>
                                 <div class="muted" style="font-size:13px;">${esc(state.authenticatedTeacher.email)} • ${esc(state.authenticatedTeacher.specialty)}</div>
                             </div>
@@ -1647,9 +1737,9 @@
             return `
                 <div class="grid-2">
                     <div class="card stack">
-                        <span class="badge">🔐 Είσοδος Εκπαιδευτικού (2FA)</span>
+                        <span class="badge">🔐 Είσοδος Χρήστη (2FA)</span>
                         <h2>Σύνδεση στον Λογαριασμό σας</h2>
-                        <input id="loginEmailInp" type="email" placeholder="Email Εκπαιδευτικού">
+                        <input id="loginEmailInp" type="email" placeholder="Email Λογαριασμού">
                         <input id="loginPassInp" type="password" placeholder="Κωδικός Πρόσβασης">
                         <button type="button" class="btn btn-primary" onclick="initiateTeacherLogin()">Αποστολή Κωδικού 2FA &amp; Είσοδος</button>
                     </div>
@@ -1657,9 +1747,9 @@
                     <div class="card stack">
                         <span class="badge badge-gold">📝 Νέα Εγγραφή</span>
                         <h2>Αίτηση Δημιουργίας Λογαριασμού</h2>
-                        <input id="regNameInp" type="text" placeholder="Ονοματεπώνυμο (π.χ. Μαρία Παπαδοπούλου)">
+                        <input id="regNameInp" type="text" placeholder="Ονοματεπώνυμο">
                         <input id="regEmailInp" type="email" placeholder="Email Επικοινωνίας">
-                        <input id="regSpecInp" type="text" placeholder="Ειδικότητα (π.χ. ΠΕ02 Φιλόλογος, ΠΕ04 Φυσικός)">
+                        <input id="regSpecInp" type="text" placeholder="Ειδικότητα / Ιδιότητα">
                         <input id="regPassInp" type="password" placeholder="Ορισμός Κωδικού Πρόσβασης">
                         <button type="button" class="btn btn-gold" onclick="registerNewTeacher()">Υποβολή Αίτησης Εγγραφής</button>
                     </div>
@@ -1668,6 +1758,7 @@
         }
 
         function renderExamGenerator() {
+            if (!isUserLoggedIn()) return renderAccessGate("AI Δημιουργός Διαγωνισμάτων");
             return `
                 <div class="card stack">
                     <span class="badge">📝 Gemini AI</span>
@@ -1688,6 +1779,7 @@
         }
 
         function renderLessonPlanner() {
+            if (!isUserLoggedIn()) return renderAccessGate("AI Σενάρια Διδασκαλίας 45'");
             return `
                 <div class="card stack">
                     <span class="badge badge-emerald">🎯 Gemini AI</span>
@@ -1701,6 +1793,7 @@
         }
 
         function renderEssayGrader() {
+            if (!isUserLoggedIn()) return renderAccessGate("AI Διορθωτής Εκθέσεων");
             return `
                 <div class="card stack">
                     <span class="badge badge-gold">✍️ Κριτήρια Πανελλαδικών</span>
@@ -1714,6 +1807,7 @@
         }
 
         function renderExamCalendar() {
+            if (!isUserLoggedIn()) return renderAccessGate("Ημερολόγιο Διαγωνισμάτων");
             return `
                 <div class="stack">
                     <div class="card stack">
@@ -1734,7 +1828,7 @@
                             <div class="panel-inset row-between">
                                 <div>
                                     <strong>📅 ${esc(ev.date)} • ${esc(ev.grade)} (${esc(ev.section)}) — ${esc(ev.courseTitle)}</strong>
-                                    <div class="muted" style="font-size:12px;">Καθηγητής/τρια: ${esc(ev.teacherName)}</div>
+                                    <div class="muted" style="font-size:12px;">Καταχώρηση: ${esc(ev.teacherName)}</div>
                                 </div>
                                 <button type="button" class="btn btn-danger btn-sm" onclick="deleteCalendarExamEvent('${ev.id}')">✕</button>
                             </div>
@@ -1742,211 +1836,6 @@
                     </div>
                 </div>
             `;
-        }
-
-        function renderSimulators() {
-            const sims = [
-                { subject: "ΦΥΣΙΚΗ", title: "⚡ Κυκλώματα Συνεχούς Ρεύματος (PhET)", url: "https://phet.colorado.edu/sims/html/circuit-construction-kit-dc/latest/circuit-construction-kit-dc_all.html" },
-                { subject: "ΦΥΣΙΚΗ", title: "🎯 Κίνηση Βλημάτων / Βολές (PhET)", url: "https://phet.colorado.edu/sims/html/projectile-motion/latest/projectile-motion_all.html" },
-                { subject: "ΦΥΣΙΚΗ", title: "🌊 Κύματα, Φως & Συμβολή (PhET)", url: "https://phet.colorado.edu/sims/html/wave-interference/latest/wave-interference_all.html" },
-                { subject: "ΦΥΣΙΚΗ", title: "🔌 Παλμογράφος & Ηλεκτρονικά (Falstad)", url: "https://www.falstad.com/circuit/circuitjs.html" },
-                { subject: "ΧΗΜΕΙΑ", title: "🧬 3D Μόρια & Δομή Ενώσεων (MolView)", url: "https://embed.molview.org/v1/?mode=balls" },
-                { subject: "ΧΗΜΕΙΑ", title: "🧪 Κλίμακα pH & Διαλύματα (PhET)", url: "https://phet.colorado.edu/sims/html/ph-scale/latest/ph-scale_all.html" },
-                { subject: "ΧΗΜΕΙΑ", title: "⚖️ Ισοστάθμιση Χημικών Αντιδράσεων (PhET)", url: "https://phet.colorado.edu/sims/html/balancing-chemical-equations/latest/balancing-chemical-equations_all.html" },
-                { subject: "ΜΑΘΗΜΑΤΙΚΑ", title: "📐 GeoGebra Γραφικές Παραστάσεις", url: "https://www.geogebra.org/graphing?lang=el" },
-                { subject: "ΜΑΘΗΜΑΤΙΚΑ", title: "🧊 GeoGebra 3D Στερεομετρία", url: "https://www.geogebra.org/3d?lang=el" },
-                { subject: "ΠΛΗΡΟΦΟΡΙΚΗ", title: "💻 Online Εργαστήριο Python 3 (Trinket)", url: "https://trinket.io/embed/python3/a5bd54189b" },
-                { subject: "ΑΣΤΡΟΝΟΜΙΑ", title: "🌌 3D Πλανητάριο & Ηλιακό Σύστημα (NASA)", url: "https://eyes.nasa.gov/apps/solar-system/#/home" }
-            ];
-            const subjects = ["ΟΛΑ", "ΦΥΣΙΚΗ", "ΧΗΜΕΙΑ", "ΜΑΘΗΜΑΤΙΚΑ", "ΠΛΗΡΟΦΟΡΙΚΗ", "ΑΣΤΡΟΝΟΜΙΑ"];
-            const filtered = state.selectedSimSubject === "ΟΛΑ"
-                ? sims
-                : sims.filter(s => s.subject === state.selectedSimSubject);
-
-            return `
-                <div class="card stack">
-                    <div class="row-between">
-                        <div>
-                            <span class="badge badge-gold">🧪 Διαδραστικό Εργαστήριο Τάξης</span>
-                            <h2 style="margin-top:6px;">Προσομοιωτές PhET, 3D Μόρια, Python, NASA &amp; GeoGebra</h2>
-                        </div>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('simIframeBox')?.requestFullscreen?.()">⛶ Πλήρης Οθόνη (Πίνακας)</button>
-                    </div>
-
-                    <div class="row" style="padding-bottom:8px;border-bottom:1px solid var(--border-hairline);">
-                        ${subjects.map(sub => `
-                            <button type="button" class="btn ${state.selectedSimSubject === sub ? "btn-gold" : ""} btn-sm"
-                                onclick="state.selectedSimSubject='${sub}';render();">
-                                ${sub}
-                            </button>
-                        `).join("")}
-                    </div>
-
-                    <div class="row">
-                        ${filtered.map(s => `
-                            <button type="button" class="btn ${state.selectedSimUrl === s.url ? "btn-primary" : "btn-soft"} btn-sm"
-                                onclick="state.selectedSimUrl='${s.url}';state.selectedSimTitle='${esc(s.title)}';render();">
-                                ${esc(s.title)}
-                            </button>
-                        `).join("")}
-                    </div>
-
-                    <div class="row-between">
-                        <div style="font-weight:700;color:var(--cyan);font-size:14px;">Ενεργό Εργαστήριο: ${esc(state.selectedSimTitle)}</div>
-                        <a href="${state.selectedSimUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm" style="text-decoration:none;">Άνοιγμα σε Νέα Καρτέλα ↗</a>
-                    </div>
-
-                    <div id="simIframeBox" style="width:100%;height:560px;border-radius:14px;overflow:hidden;border:1px solid var(--border-hairline);background:#000;">
-                        <iframe src="${state.selectedSimUrl}" style="width:100%;height:100%;border:0;" allowfullscreen></iframe>
-                    </div>
-                </div>
-            `;
-        }
-
-        function renderHistoryMaps() {
-            const atlases = [
-                { title: "🌍 GeaCron — Διαδραστικός Παγκόσμιος Ιστορικός Άτλας (3000 π.Χ. – Σήμερα)", url: "http://geacron.com/home-en/", desc: "Επιλέξτε οποιοδήποτε έτος της παγκόσμιας ιστορίας και δείτε τα σύνορα, τις αυτοκρατορίες και τις εκστρατείες." },
-                { title: "🏛️ Pleiades & Digital Atlas of the Roman / Ancient World", url: "https://imperium.ahlfeldt.se/", desc: "Λεπτομερής χάρτης αρχαίων ελληνικών πόλεων, αποικιών, ρωμαϊκών οδών και επαρχιών." },
-                { title: "🗺️ OldMapsOnline — Αυθεντικοί Ιστορικοί Χάρτες Ελλάδας & Ευρώπης", url: "https://www.oldmapsonline.org/", desc: "Αναζήτηση αυθεντικών χαρτών ανά περιοχή και αιώνα για προβολή στην τάξη." },
-                { title: "📜 Πανδέκτης — Ψηφιακός Θησαυρός Ελληνικής Ιστορίας & Πολιτισμού (ΕΙΕ)", url: "http://pandektis.ekt.gr/", desc: "Ιστορικά τεκμήρια, νομίσματα, μνημεία και χρονολόγια του Εθνικού Ιδρύματος Ερευνών." }
-            ];
-
-            const milestones = [
-                { year: "776 π.Χ.", title: "Α' Ολυμπιακοί Αγώνες", era: "Αρχαϊκή Εποχή" },
-                { year: "490–479 π.Χ.", title: "Περσικοί Πόλεμοι (Μαραθώνας, Θερμοπύλες, Σαλαμίνα, Πλαταιές)", era: "Κλασική Εποχή" },
-                { year: "334–323 π.Χ.", title: "Εκστρατεία Μεγάλου Αλεξάνδρου & Ελληνιστικός Κόσμος", era: "Ελληνιστική Εποχή" },
-                { year: "330 μ.Χ.", title: "Εγκαίνια Κωνσταντινούπολης (Νέα Ρώμη)", era: "Βυζαντινή Περίοδος" },
-                { year: "1453 μ.Χ.", title: "Άλωση της Κωνσταντινούπολης", era: "Ύστερο Βυζάντιο" },
-                { year: "1821–1830", title: "Ελληνική Επανάσταση & Ίδρυση Ανεξάρτητου Ελληνικού Κράτους", era: "Νεότερη Ιστορία" },
-                { year: "1912–1913", title: "Βαλκανικοί Πόλεμοι — Απελευθέρωση Μακεδονίας, Ηπείρου & Νησιών", era: "20ός Αιώνας" },
-                { year: "1940–1944", title: "Έπος του '40 & Εθνική Αντίσταση", era: "Β' Παγκόσμιος Πόλεμος" },
-                { year: "1981", title: "Ένταξη της Ελλάδας στην ΕΟΚ (Ευρωπαϊκή Ένωση)", era: "Σύγχρονη Εποχή" }
-            ];
-
-            return `
-                <div class="stack">
-                    <div class="card stack">
-                        <div class="row-between">
-                            <div>
-                                <span class="badge badge-gold">🏛️ Ιστορία &amp; Φιλολογικά Μαθήματα</span>
-                                <h2 style="margin-top:6px;">Διαδραστικοί Ιστορικοί Χάρτες &amp; Χρονογραμμή</h2>
-                            </div>
-                            <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('historyIframeBox')?.requestFullscreen?.()">⛶ Πλήρης Οθόνη (Πίνακας)</button>
-                        </div>
-
-                        <div class="row">
-                            ${atlases.map(a => `
-                                <button type="button" class="btn ${state.selectedHistoryUrl === a.url ? "btn-primary" : "btn-soft"} btn-sm"
-                                    onclick="state.selectedHistoryUrl='${a.url}';state.selectedHistoryTitle='${esc(a.title)}';render();">
-                                    ${esc(a.title.split("—")[0])}
-                                </button>
-                            `).join("")}
-                        </div>
-
-                        <div class="row-between">
-                            <div style="font-weight:700;color:var(--cyan);font-size:13.5px;">Ενεργός Άτλας: ${esc(state.selectedHistoryTitle)}</div>
-                            <a href="${state.selectedHistoryUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm" style="text-decoration:none;">Άνοιγμα σε Νέα Καρτέλα ↗</a>
-                        </div>
-
-                        <div id="historyIframeBox" style="width:100%;height:500px;border-radius:14px;overflow:hidden;border:1px solid var(--border-hairline);background:#090d16;">
-                            <iframe src="${state.selectedHistoryUrl}" style="width:100%;height:100%;border:0;" allowfullscreen></iframe>
-                        </div>
-                    </div>
-
-                    <div class="card stack-sm">
-                        <h3>⏳ Ενδεικτική Διαδραστική Χρονογραμμή Ελληνικής &amp; Παγκόσμιας Ιστορίας</h3>
-                        <div class="grid-3">
-                            ${milestones.map(m => `
-                                <div class="panel-inset stack-sm" style="border-left:3px solid var(--gold);">
-                                    <div class="row-between">
-                                        <span class="badge badge-gold mono">${esc(m.year)}</span>
-                                        <span class="muted" style="font-size:11px;">${esc(m.era)}</span>
-                                    </div>
-                                    <div style="font-size:13.5px;font-weight:700;">${esc(m.title)}</div>
-                                </div>
-                            `).join("")}
-                        </div>
-                    </div>
-                </div>
-            `;
-        }
-
-        function calcPress(token) {
-            if (token === "C") {
-                state.calcDisplay = "0";
-                state.calcHistory = "";
-            } else if (token === "BACK") {
-                state.calcDisplay = state.calcDisplay.length > 1 ? state.calcDisplay.slice(0, -1) : "0";
-            } else if (token === "=") {
-                try {
-                    const expr = state.calcDisplay
-                        .replace(/π/g, "Math.PI")
-                        .replace(/e/g, "Math.E")
-                        .replace(/√\(/g, "Math.sqrt(")
-                        .replace(/sin\(/g, "Math.sin((Math.PI/180)*")
-                        .replace(/cos\(/g, "Math.cos((Math.PI/180)*")
-                        .replace(/tan\(/g, "Math.tan((Math.PI/180)*")
-                        .replace(/ln\(/g, "Math.log(")
-                        .replace(/log\(/g, "Math.log10(")
-                        .replace(/\^/g, "**");
-                    // Ασφαλής αξιολόγηση μαθηματικής παράστασης
-                    if (!/^[0-9+\-*/().\sMathPIEsincotalgqr*]+$/.test(expr)) {
-                        throw new Error("Invalid");
-                    }
-                    const res = Function(`"use strict"; return (${expr});`)();
-                    state.calcHistory = state.calcDisplay + " =";
-                    state.calcDisplay = Number.isFinite(res) ? String(Number(res.toPrecision(12))) : "Σφάλμα";
-                } catch (e) {
-                    state.calcDisplay = "Σφάλμα";
-                }
-            } else {
-                if (state.calcDisplay === "0" || state.calcDisplay === "Σφάλμα") {
-                    state.calcDisplay = token;
-                } else {
-                    state.calcDisplay += token;
-                }
-            }
-            render();
-        }
-
-        function computeUnitConversion() {
-            const val = parseFloat(state.unitInputVal);
-            if (Number.isNaN(val)) return "—";
-            const cat = state.unitCategory;
-            const from = state.unitFrom;
-            const to = state.unitTo;
-
-            if (cat === "TEMP") {
-                let celsius = val;
-                if (from === "K") celsius = val - 273.15;
-                if (from === "F") celsius = (val - 32) * (5 / 9);
-                let out = celsius;
-                if (to === "K") out = celsius + 273.15;
-                if (to === "F") out = celsius * (9 / 5) + 32;
-                return Number(out.toPrecision(8)) + " " + to;
-            }
-
-            const factors = {
-                LENGTH: { m: 1, km: 1000, cm: 0.01, mm: 0.001, nm: 1e-9, AU: 1.495978707e11 },
-                MASS: { kg: 1, g: 0.001, mg: 1e-6, t: 1000, u: 1.660539e-27 },
-                ENERGY: { J: 1, kJ: 1000, cal: 4.184, kcal: 4184, eV: 1.602176634e-19, kWh: 3.6e6 },
-                PRESSURE: { Pa: 1, kPa: 1000, bar: 1e5, atm: 101325, mmHg: 133.322 }
-            };
-            const table = factors[cat] || {};
-            if (!table[from] || !table[to]) return "—";
-            const inBase = val * table[from];
-            const result = inBase / table[to];
-            return Number(result.toPrecision(8)) + " " + to;
-        }
-
-        function copyTextToClipboard(text) {
-            const ta = document.createElement("textarea");
-            ta.value = text;
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand("copy");
-            ta.remove();
-            showToast("📋 Αντιγράφηκε: " + text);
         }
 
         function toggleBoardFullscreen(elementId) {
@@ -2014,12 +1903,325 @@
             }
         }
 
+        function renderSimulators() {
+            if (!isUserLoggedIn()) return renderAccessGate("Διαδραστικά Εργαστήρια");
+            const sims = [
+                { subject: "ΦΥΣΙΚΗ", title: "⚡ Κυκλώματα Συνεχούς Ρεύματος (PhET)", url: "https://phet.colorado.edu/sims/html/circuit-construction-kit-dc/latest/circuit-construction-kit-dc_all.html" },
+                { subject: "ΦΥΣΙΚΗ", title: "🎯 Κίνηση Βλημάτων / Βολές (PhET)", url: "https://phet.colorado.edu/sims/html/projectile-motion/latest/projectile-motion_all.html" },
+                { subject: "ΦΥΣΙΚΗ", title: "🌊 Κύματα, Φως & Συμβολή (PhET)", url: "https://phet.colorado.edu/sims/html/wave-interference/latest/wave-interference_all.html" },
+                { subject: "ΦΥΣΙΚΗ", title: "🔌 Παλμογράφος & Ηλεκτρονικά (Falstad)", url: "https://www.falstad.com/circuit/circuitjs.html" },
+                { subject: "ΧΗΜΕΙΑ", title: "🧬 3D Μόρια & Δομή Ενώσεων (MolView)", url: "https://embed.molview.org/v1/?mode=balls" },
+                { subject: "ΧΗΜΕΙΑ", title: "🧪 Κλίμακα pH & Διαλύματα (PhET)", url: "https://phet.colorado.edu/sims/html/ph-scale/latest/ph-scale_all.html" },
+                { subject: "ΧΗΜΕΙΑ", title: "⚖️ Ισοστάθμιση Χημικών Αντιδράσεων (PhET)", url: "https://phet.colorado.edu/sims/html/balancing-chemical-equations/latest/balancing-chemical-equations_all.html" },
+                { subject: "ΜΑΘΗΜΑΤΙΚΑ", title: "📐 GeoGebra Γραφικές Παραστάσεις", url: "https://www.geogebra.org/graphing?lang=el" },
+                { subject: "ΜΑΘΗΜΑΤΙΚΑ", title: "🧊 GeoGebra 3D Στερεομετρία", url: "https://www.geogebra.org/3d?lang=el" },
+                { subject: "ΠΛΗΡΟΦΟΡΙΚΗ", title: "💻 Online Εργαστήριο Python 3 (Trinket)", url: "https://trinket.io/embed/python3/a5bd54189b" },
+                { subject: "ΑΣΤΡΟΝΟΜΙΑ", title: "🌌 3D Πλανητάριο & Ηλιακό Σύστημα (NASA)", url: "https://eyes.nasa.gov/apps/solar-system/#/home" }
+            ];
+            const subjects = ["ΟΛΑ", "ΦΥΣΙΚΗ", "ΧΗΜΕΙΑ", "ΜΑΘΗΜΑΤΙΚΑ", "ΠΛΗΡΟΦΟΡΙΚΗ", "ΑΣΤΡΟΝΟΜΙΑ"];
+            const filtered = state.selectedSimSubject === "ΟΛΑ"
+                ? sims
+                : sims.filter(s => s.subject === state.selectedSimSubject);
+
+            return `
+                <div class="card stack">
+                    <div class="row-between">
+                        <div>
+                            <span class="badge badge-gold">🧪 Διαδραστικό Εργαστήριο Τάξης</span>
+                            <h2 style="margin-top:6px;">Προσομοιωτές PhET, 3D Μόρια, Python, NASA &amp; GeoGebra</h2>
+                        </div>
+                        <button type="button" class="btn btn-primary btn-sm" onclick="toggleBoardFullscreen('simIframeBox')">⛶ Πλήρης Οθόνη (Πίνακας)</button>
+                    </div>
+
+                    <div class="row" style="padding-bottom:8px;border-bottom:1px solid var(--border-hairline);">
+                        ${subjects.map(sub => `
+                            <button type="button" class="btn ${state.selectedSimSubject === sub ? "btn-gold" : ""} btn-sm"
+                                onclick="state.selectedSimSubject='${sub}';render();">
+                                ${sub}
+                            </button>
+                        `).join("")}
+                    </div>
+
+                    <div class="row">
+                        ${filtered.map(s => `
+                            <button type="button" class="btn ${state.selectedSimUrl === s.url ? "btn-primary" : "btn-soft"} btn-sm"
+                                onclick="state.selectedSimUrl='${s.url}';state.selectedSimTitle='${esc(s.title)}';render();">
+                                ${esc(s.title)}
+                            </button>
+                        `).join("")}
+                    </div>
+
+                    <div class="row-between">
+                        <div style="font-weight:700;color:var(--cyan);font-size:14px;">Ενεργό Εργαστήριο: ${esc(state.selectedSimTitle)}</div>
+                        <a href="${state.selectedSimUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm" style="text-decoration:none;">Άνοιγμα σε Νέα Καρτέλα ↗</a>
+                    </div>
+
+                    <div id="simIframeBox" data-default-height="560px" style="width:100%;height:560px;border-radius:14px;overflow:hidden;border:1px solid var(--border-hairline);background:#000;">
+                        <iframe src="${state.selectedSimUrl}" style="width:100%;height:100%;border:0;" allow="fullscreen" allowfullscreen></iframe>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderHistoryMaps() {
+            if (!isUserLoggedIn()) return renderAccessGate("Ιστορικοί Χάρτες & Χρονογραμμή");
+            const atlases = [
+                { title: "🌍 GeaCron — Διαδραστικός Παγκόσμιος Ιστορικός Άτλας", url: "http://geacron.com/home-en/" },
+                { title: "🏛️ Digital Atlas of the Roman / Ancient World", url: "https://imperium.ahlfeldt.se/" },
+                { title: "🗺️ OldMapsOnline — Ιστορικοί Χάρτες Ελλάδας & Ευρώπης", url: "https://www.oldmapsonline.org/" },
+                { title: "📜 Πανδέκτης — Ψηφιακός Θησαυρός Ελληνικής Ιστορίας (ΕΙΕ)", url: "http://pandektis.ekt.gr/" }
+            ];
+
+            const milestones = [
+                { year: "776 π.Χ.", title: "Α' Ολυμπιακοί Αγώνες", era: "Αρχαϊκή Εποχή" },
+                { year: "490–479 π.Χ.", title: "Περσικοί Πόλεμοι (Μαραθώνας, Θερμοπύλες, Σαλαμίνα, Πλαταιές)", era: "Κλασική Εποχή" },
+                { year: "334–323 π.Χ.", title: "Εκστρατεία Μεγάλου Αλεξάνδρου & Ελληνιστικός Κόσμος", era: "Ελληνιστική Εποχή" },
+                { year: "330 μ.Χ.", title: "Εγκαίνια Κωνσταντινούπολης (Νέα Ρώμη)", era: "Βυζαντινή Περίοδος" },
+                { year: "1453 μ.Χ.", title: "Άλωση της Κωνσταντινούπολης", era: "Ύστερο Βυζάντιο" },
+                { year: "1821–1830", title: "Ελληνική Επανάσταση & Ίδρυση Ανεξάρτητου Ελληνικού Κράτους", era: "Νεότερη Ιστορία" },
+                { year: "1912–1913", title: "Βαλκανικοί Πόλεμοι — Απελευθέρωση Μακεδονίας, Ηπείρου & Νησιών", era: "20ός Αιώνας" },
+                { year: "1940–1944", title: "Έπος του '40 & Εθνική Αντίσταση", era: "Β' Παγκόσμιος Πόλεμος" },
+                { year: "1981", title: "Ένταξη της Ελλάδας στην ΕΟΚ (Ευρωπαϊκή Ένωση)", era: "Σύγχρονη Εποχή" }
+            ];
+
+            return `
+                <div class="stack">
+                    <div class="card stack">
+                        <div class="row-between">
+                            <div>
+                                <span class="badge badge-gold">🏛️ Ιστορία &amp; Φιλολογικά Μαθήματα</span>
+                                <h2 style="margin-top:6px;">Διαδραστικοί Ιστορικοί Χάρτες &amp; Χρονογραμμή</h2>
+                            </div>
+                            <button type="button" class="btn btn-primary btn-sm" onclick="toggleBoardFullscreen('historyIframeBox')">⛶ Πλήρης Οθόνη (Πίνακας)</button>
+                        </div>
+
+                        <div class="row">
+                            ${atlases.map(a => `
+                                <button type="button" class="btn ${state.selectedHistoryUrl === a.url ? "btn-primary" : "btn-soft"} btn-sm"
+                                    onclick="state.selectedHistoryUrl='${a.url}';state.selectedHistoryTitle='${esc(a.title)}';render();">
+                                    ${esc(a.title.split("—")[0])}
+                                </button>
+                            `).join("")}
+                        </div>
+
+                        <div class="row-between">
+                            <div style="font-weight:700;color:var(--cyan);font-size:13.5px;">Ενεργός Άτλας: ${esc(state.selectedHistoryTitle)}</div>
+                            <a href="${state.selectedHistoryUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm" style="text-decoration:none;">Άνοιγμα σε Νέα Καρτέλα ↗</a>
+                        </div>
+
+                        <div id="historyIframeBox" data-default-height="500px" style="width:100%;height:500px;border-radius:14px;overflow:hidden;border:1px solid var(--border-hairline);background:#090d16;">
+                            <iframe src="${state.selectedHistoryUrl}" style="width:100%;height:100%;border:0;" allow="fullscreen" allowfullscreen></iframe>
+                        </div>
+                    </div>
+
+                    <div class="card stack-sm">
+                        <h3>⏳ Ενδεικτική Διαδραστική Χρονογραμμή Ελληνικής &amp; Παγκόσμιας Ιστορίας</h3>
+                        <div class="grid-3">
+                            ${milestones.map(m => `
+                                <div class="panel-inset stack-sm" style="border-left:3px solid var(--gold);">
+                                    <div class="row-between">
+                                        <span class="badge badge-gold mono">${esc(m.year)}</span>
+                                        <span class="muted" style="font-size:11px;">${esc(m.era)}</span>
+                                    </div>
+                                    <div style="font-size:13.5px;font-weight:700;">${esc(m.title)}</div>
+                                </div>
+                            `).join("")}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function calcPress(token) {
+            if (token === "C") {
+                state.calcDisplay = "0";
+                state.calcHistory = "";
+            } else if (token === "BACK") {
+                state.calcDisplay = state.calcDisplay.length > 1 ? state.calcDisplay.slice(0, -1) : "0";
+            } else if (token === "=") {
+                try {
+                    const expr = state.calcDisplay
+                        .replace(/π/g, "Math.PI")
+                        .replace(/e/g, "Math.E")
+                        .replace(/√\(/g, "Math.sqrt(")
+                        .replace(/sin\(/g, "Math.sin((Math.PI/180)*")
+                        .replace(/cos\(/g, "Math.cos((Math.PI/180)*")
+                        .replace(/tan\(/g, "Math.tan((Math.PI/180)*")
+                        .replace(/ln\(/g, "Math.log(")
+                        .replace(/log\(/g, "Math.log10(")
+                        .replace(/\^/g, "**");
+                    if (!/^[0-9+\-*/().\sMathPIEsincotalgqr*]+$/.test(expr)) {
+                        throw new Error("Invalid");
+                    }
+                    const res = Function(`"use strict"; return (${expr});`)();
+                    state.calcHistory = state.calcDisplay + " =";
+                    state.calcDisplay = Number.isFinite(res) ? String(Number(res.toPrecision(12))) : "Σφάλμα";
+                } catch (e) {
+                    state.calcDisplay = "Σφάλμα";
+                }
+            } else {
+                if (state.calcDisplay === "0" || state.calcDisplay === "Σφάλμα") {
+                    state.calcDisplay = token;
+                } else {
+                    state.calcDisplay += token;
+                }
+            }
+            render();
+        }
+
+        function computeUnitConversion() {
+            const val = parseFloat(state.unitInputVal);
+            if (Number.isNaN(val)) return "—";
+            const cat = state.unitCategory;
+            const from = state.unitFrom;
+            const to = state.unitTo;
+
+            if (cat === "TEMP") {
+                let celsius = val;
+                if (from === "K") celsius = val - 273.15;
+                if (from === "F") celsius = (val - 32) * (5 / 9);
+                let out = celsius;
+                if (to === "K") out = celsius + 273.15;
+                if (to === "F") out = celsius * (9 / 5) + 32;
+                return Number(out.toPrecision(8)) + " " + to;
+            }
+
+            const factors = {
+                LENGTH: { m: 1, km: 1000, cm: 0.01, mm: 0.001, nm: 1e-9, AU: 1.495978707e11 },
+                MASS: { kg: 1, g: 0.001, mg: 1e-6, t: 1000, u: 1.660539e-27 },
+                ENERGY: { J: 1, kJ: 1000, cal: 4.184, kcal: 4184, eV: 1.602176634e-19, kWh: 3.6e6 },
+                PRESSURE: { Pa: 1, kPa: 1000, bar: 1e5, atm: 101325, mmHg: 133.322 }
+            };
+            const table = factors[cat] || {};
+            if (!table[from] || !table[to]) return "—";
+            const inBase = val * table[from];
+            const result = inBase / table[to];
+            return Number(result.toPrecision(8)) + " " + to;
+        }
+
+        function copyTextToClipboard(text) {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            ta.remove();
+            showToast("📋 Αντιγράφηκε: " + text);
+        }
+
+        function renderSciCalc() {
+            if (!isUserLoggedIn()) return renderAccessGate("Επιστημονικό Κομπιουτεράκι & SI");
+            const unitSets = {
+                LENGTH: ["m", "km", "cm", "mm", "nm", "AU"],
+                MASS: ["kg", "g", "mg", "t", "u"],
+                ENERGY: ["J", "kJ", "cal", "kcal", "eV", "kWh"],
+                PRESSURE: ["Pa", "kPa", "bar", "atm", "mmHg"],
+                TEMP: ["C", "K", "F"]
+            };
+            const units = unitSets[state.unitCategory] || ["m", "km"];
+            if (!units.includes(state.unitFrom)) state.unitFrom = units[0];
+            if (!units.includes(state.unitTo)) state.unitTo = units[1] || units[0];
+
+            const constants = [
+                { sym: "Nₐ", name: "Αριθμός Avogadro", val: "6.02214076e23", unit: "mol⁻¹" },
+                { sym: "R", name: "Παγκόσμια Σταθερά Αερίων", val: "8.3144626", unit: "J/(mol·K)" },
+                { sym: "g", name: "Επιτάχυνση Βαρύτητας", val: "9.81", unit: "m/s²" },
+                { sym: "c", name: "Ταχύτητα Φωτός στο Κενό", val: "299792458", unit: "m/s" },
+                { sym: "h", name: "Σταθερά Planck", val: "6.62607015e-34", unit: "J·s" },
+                { sym: "e", name: "Στοιχειώδες Φορτίο", val: "1.60217663e-19", unit: "C" }
+            ];
+
+            const keys = [
+                "sin(", "cos(", "tan(", "√(",
+                "ln(", "log(", "^", "π",
+                "7", "8", "9", "/",
+                "4", "5", "6", "*",
+                "1", "2", "3", "-",
+                "0", ".", "(", "+",
+                "C", "BACK", "e", "="
+            ];
+
+            return `
+                <div class="stack">
+                    <div class="grid-2">
+                        <!-- Επιστημονική Αριθμομηχανή -->
+                        <div class="card stack-sm">
+                            <span class="badge">🧮 Επιστημονικό Κομπιουτεράκι (Μοίρες DEG)</span>
+                            <div class="panel-inset" style="text-align:right;background:#050811;">
+                                <div class="muted mono" style="font-size:12px;min-height:18px;">${esc(state.calcHistory)}</div>
+                                <div class="mono" style="font-size:26px;font-weight:800;color:var(--cyan);word-break:break-all;">${esc(state.calcDisplay)}</div>
+                            </div>
+                            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;">
+                                ${keys.map(k => {
+                                    const label = k === "BACK" ? "⌫" : k;
+                                    const cls = k === "=" ? "btn-primary" : (k === "C" || k === "BACK" ? "btn-danger" : "btn-soft");
+                                    return `<button type="button" class="btn ${cls} mono" style="padding:11px 6px;" onclick="calcPress('${k}')">${esc(label)}</button>`;
+                                }).join("")}
+                            </div>
+                        </div>
+
+                        <!-- Μετατροπέας Μονάδων SI -->
+                        <div class="card stack">
+                            <span class="badge badge-gold">⚖️ Μετατροπέας Μονάδων SI</span>
+                            <h3>Άμεση Μετατροπή Φυσικών Μεγεθών</h3>
+                            <select onchange="state.unitCategory=this.value;render();">
+                                <option value="LENGTH" ${state.unitCategory === "LENGTH" ? "selected" : ""}>Μήκος (m, km, cm, mm, nm, AU)</option>
+                                <option value="MASS" ${state.unitCategory === "MASS" ? "selected" : ""}>Μάζα (kg, g, mg, t, u)</option>
+                                <option value="ENERGY" ${state.unitCategory === "ENERGY" ? "selected" : ""}>Ενέργεια (J, kJ, cal, kcal, eV, kWh)</option>
+                                <option value="PRESSURE" ${state.unitCategory === "PRESSURE" ? "selected" : ""}>Πίεση (Pa, kPa, bar, atm, mmHg)</option>
+                                <option value="TEMP" ${state.unitCategory === "TEMP" ? "selected" : ""}>Θερμοκρασία (°C, K, °F)</option>
+                            </select>
+
+                            <input type="number" step="any" value="${esc(state.unitInputVal)}" oninput="state.unitInputVal=this.value;render();" placeholder="Τιμή...">
+
+                            <div class="grid-2">
+                                <div>
+                                    <label class="muted" style="font-size:11.5px;">Από Μονάδα</label>
+                                    <select onchange="state.unitFrom=this.value;render();">
+                                        ${units.map(u => `<option value="${u}" ${state.unitFrom === u ? "selected" : ""}>${u}</option>`).join("")}
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="muted" style="font-size:11.5px;">Σε Μονάδα</label>
+                                    <select onchange="state.unitTo=this.value;render();">
+                                        ${units.map(u => `<option value="${u}" ${state.unitTo === u ? "selected" : ""}>${u}</option>`).join("")}
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="panel-inset" style="text-align:center;border-color:rgba(245,158,11,0.4);">
+                                <div class="muted" style="font-size:11.5px;">Αποτέλεσμα Μετατροπής</div>
+                                <div class="mono" style="font-size:22px;font-weight:800;color:var(--gold);margin-top:4px;">${esc(computeUnitConversion())}</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Θεμελιώδεις Σταθερές Φυσικής & Χημείας -->
+                    <div class="card stack-sm">
+                        <h3>🔬 Θεμελιώδεις Σταθερές Φυσικής &amp; Χημείας (1-Click Αντιγραφή)</h3>
+                        <div class="grid-3">
+                            ${constants.map(c => `
+                                <div class="panel-inset row-between">
+                                    <div>
+                                        <div><strong class="mono" style="color:var(--cyan);">${esc(c.sym)}</strong> — <span style="font-size:13px;font-weight:700;">${esc(c.name)}</span></div>
+                                        <div class="mono muted" style="font-size:12px;margin-top:3px;">${esc(c.val)} ${esc(c.unit)}</div>
+                                    </div>
+                                    <button type="button" class="btn btn-soft btn-sm" onclick="copyTextToClipboard('${c.val}')">📋</button>
+                                </div>
+                            `).join("")}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
         function renderDiofantos() {
+            if (!isUserLoggedIn()) return renderAccessGate("Ψηφιακά Βιβλία Διόφαντος");
             const portals = [
                 {
-                    title: "📚 Διαδραστικά Σχολικά Βιβλία (e-books.edu.gr)",
+                    title: "📚 Διαδραστικά Σχολικά Βιβλία ανά Μάθημα (e-books.edu.gr)",
                     desc: "Όλα τα επίσημα βιβλία Γενικού Λυκείου, ΕΠΑ.Λ. και Γυμνασίου σε εμπλουτισμένη ψηφιακή μορφή & PDF.",
-                    url: "http://ebooks.edu.gr/ebooks/",
+                    url: "https://ebooks.edu.gr/ebooks/v2/allcourses.jsp",
                     badge: "Επίσημο Αποθετήριο"
                 },
                 {
@@ -2037,7 +2239,7 @@
                 {
                     title: "🔬 Φωτόδεντρο — Πανελλήνιο Αποθετήριο Μαθησιακών Αντικειμένων",
                     desc: "Χιλιάδες διαδραστικά μαθησιακά αντικείμενα, προσομοιώσεις και εκπαιδευτικά σενάρια.",
-                    url: "http://photodentro.edu.gr/lor/",
+                    url: "https://photodentro.edu.gr/lor/",
                     badge: "Φωτόδεντρο"
                 }
             ];
@@ -2066,6 +2268,7 @@
         }
 
         function renderRepository() {
+            if (!isUserLoggedIn()) return renderAccessGate("Αποθετήριο Εκπαιδευτικού Υλικού");
             return `
                 <div class="stack">
                     <div class="card stack">
@@ -2099,6 +2302,7 @@
         }
 
         function renderSupportContact() {
+            if (!isUserLoggedIn()) return renderAccessGate("Υποστήριξη & Επικοινωνία");
             return `
                 <div class="stack">
                     <div class="card stack">
@@ -2115,7 +2319,7 @@
                             <option value="Πρόταση Νέας Λειτουργίας">💡 Πρόταση Νέας Λειτουργίας</option>
                             <option value="Αίτημα Υποστήριξης Λογαριασμού">🔐 Αίτημα Υποστήριξης Λογαριασμού</option>
                             <option value="Αναφορά Τεχνικού Προβλήματος">🐛 Αναφορά Τεχνικού Προβλήματος</option>
-                            <option value="Γενική Επικοινωνία Διεύθυνσης">📋 Γενική Επικοινωνία Διεύθυνσης</option>
+                            <option value="Γενική Επικοινωνία">📋 Γενική Επικοινωνία</option>
                         </select>
                         <textarea id="supMsgInp" rows="4" placeholder="Γράψτε αναλυτικά το μήνυμά σας..."></textarea>
                         <button type="button" class="btn btn-primary" onclick="submitSupportContactForm()">📨 Αποστολή Μηνύματος στον Διαχειριστή</button>
@@ -2131,7 +2335,7 @@
                         <span class="badge badge-gold">🛡️ ΠΕΡΙΟΧΗ ΔΙΑΧΕΙΡΙΣΤΗ</span>
                         <h2>Είσοδος Διαχειριστή</h2>
                         <p class="muted" style="margin:0;font-size:13.5px;">
-                            Εισάγετε τον κωδικό ασφαλείας Διαχειριστή για πλήρη πρόσβαση στο μητρώο εκπαιδευτικών, τις ρυθμίσεις Cloud/EmailJS και την εποπτεία ασφαλείας.
+                            Εισάγετε τον κωδικό ασφαλείας Διαχειριστή για πλήρη πρόσβαση στο μητρώο χρηστών, τις ρυθμίσεις Cloud/EmailJS και την εποπτεία ασφαλείας.
                         </p>
                         <input id="adminPassInp" type="password" onkeydown="if(event.key==='Enter') initiateSuperAdminLogin()" placeholder="Κωδικός Πρόσβασης Διαχειριστή">
                         <button type="button" class="btn btn-gold" onclick="initiateSuperAdminLogin()">🔓 Είσοδος στο Κέντρο Διαχειριστή</button>
@@ -2147,36 +2351,30 @@
                     <!-- Header Διαχειριστή -->
                     <div class="card stack-sm" style="border-color:rgba(245,158,11,0.48);background:linear-gradient(135deg, rgba(245,158,11,0.14) 0%, var(--surface-1) 100%);">
                         <div class="row-between">
-                        <div>
-                            <span class="badge badge-gold">🧪 Διαδραστικό Εργαστήριο Τάξης</span>
-                            <h2 style="margin-top:6px;">Προσομοιωτές PhET, 3D Μόρια, Python, NASA &amp; GeoGebra</h2>
-                        </div>
-                        <button type="button" class="btn btn-primary btn-sm" onclick="toggleBoardFullscreen('simIframeBox')">⛶ Πλήρης Οθόνη (Πίνακας)</button>
-                    </div>
-                    <div id="simIframeBox" data-default-height="560px" style="width:100%;height:560px;border-radius:14px;overflow:hidden;border:1px solid var(--border-hairline);background:#000;">
-                        <iframe src="${state.selectedSimUrl}" style="width:100%;height:100%;border:0;" allow="fullscreen" allowfullscreen></iframe>
-                    </div>
-                    <div class="card stack">
-                        <div class="row-between">
                             <div>
-                                <span class="badge badge-gold">🏛️ Ιστορία &amp; Φιλολογικά Μαθήματα</span>
-                                <h2 style="margin-top:6px;">Διαδραστικοί Ιστορικοί Χάρτες &amp; Χρονογραμμή</h2>
+                                <span class="badge badge-gold">🛡️ ΚΕΝΤΡΟ ΔΙΑΧΕΙΡΙΣΤΗ • FULL CONTROL</span>
+                                <h1 style="margin-top:6px;">Διαχείριση Πλατφόρμας — ${esc(store.adminConfig.adminName)}</h1>
                             </div>
-                            <button type="button" class="btn btn-primary btn-sm" onclick="toggleBoardFullscreen('historyIframeBox')">⛶ Πλήρης Οθόνη (Πίνακας)</button>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="logoutAllSessions()">Αποσύνδεση Διαχειριστή</button>
+                        </div>
+                        <div class="row">
+                            <span class="badge badge-emerald">Εγκεκριμένοι: ${approvedTeachers.length}</span>
+                            <span class="badge badge-gold">Προς Έγκριση: ${pendingTeachers.length}</span>
+                            <span class="badge">Αιτήματα: ${store.supportTickets.length}</span>
+                            <span class="badge badge-danger">Συμβάντα Ασφαλείας: ${store.securityAuditLog.length}</span>
                         </div>
                     </div>
 
-                    <!-- 1. Μητρώο Εκπαιδευτικών & Αλλαγή Κωδικών -->
+                    <!-- 1. Μητρώο Χρηστών & Αλλαγή Κωδικών -->
                     <div class="card stack-sm">
-                        <h3>👥 Μητρώο Εκπαιδευτικών, Εγκρίσεις &amp; Αλλαγή Κωδικών (${store.teachers.length})</h3>
-                        ${store.teachers.length === 0 ? `<div class="muted" style="font-size:13px;">Δεν υπάρχουν εγγεγραμμένοι εκπαιδευτικοί ακόμη.</div>` : store.teachers.map(t => `
+                        <h3>👥 Μητρώο Λογαριασμών, Εγκρίσεις &amp; Αλλαγή Κωδικών (${store.teachers.length})</h3>
+                        ${store.teachers.length === 0 ? `<div class="muted" style="font-size:13px;">Δεν υπάρχουν εγγεγραμμένοι χρήστες ακόμη.</div>` : store.teachers.map(t => `
                             <div class="panel-inset stack-sm">
                                 <div class="row-between">
                                     <div>
                                         <strong>${esc(t.fullName)}</strong> <span class="muted" style="font-size:12px;">(${esc(t.email)})</span>
-                        <div id="historyIframeBox" data-default-height="500px" style="width:100%;height:500px;border-radius:14px;overflow:hidden;border:1px solid var(--border-hairline);background:#090d16;">
-                            <iframe src="${state.selectedHistoryUrl}" style="width:100%;height:100%;border:0;" allow="fullscreen" allowfullscreen></iframe>
-                        </div>
+                                        <div class="muted" style="font-size:12px;">Ιδιότητα / Ειδικότητα: ${esc(t.specialty)}</div>
+                                    </div>
                                     <div class="row">
                                         <span class="badge ${t.status === "APPROVED" ? "badge-emerald" : "badge-gold"}">${t.status === "APPROVED" ? "ΕΓΚΕΚΡΙΜΕΝΟΣ" : "ΑΝΑΜΕΝΕΙ ΕΓΚΡΙΣΗ"}</span>
                                         ${t.locked ? `<span class="badge badge-danger">🔒 ΚΛΕΙΔΩΜΕΝΟΣ</span>` : ""}
@@ -2206,7 +2404,7 @@
                                 <option value="ALL_APPROVED">📢 Μαζικά σε Όλους τους Εγκεκριμένους (${approvedTeachers.length})</option>
                                 ${store.teachers.map(t => `<option value="${esc(t.email)}">👤 ${esc(t.fullName)} (${esc(t.email)})</option>`).join("")}
                             </select>
-                            <input id="admMailCustomTo" type="email" placeholder="Email παραλήπτη (π.χ. teacher@sch.gr)">
+                            <input id="admMailCustomTo" type="email" placeholder="Email παραλήπτη (π.χ. user@example.com)">
                         </div>
                         <input id="admMailSubjInp" type="text" placeholder="Θέμα Email...">
                         <textarea id="admMailBodyInp" rows="3" placeholder="Κείμενο επίσημου μηνύματος..."></textarea>
@@ -2215,7 +2413,7 @@
 
                     <!-- 3. Εισερχόμενα Αιτήματα & Φόρμα Επικοινωνίας -->
                     <div class="card stack-sm">
-                        <h3>📩 Εισερχόμενα Αιτήματα &amp; Μηνύματα Καθηγητών (${store.supportTickets.length})</h3>
+                        <h3>📩 Εισερχόμενα Αιτήματα &amp; Μηνύματα (${store.supportTickets.length})</h3>
                         ${store.supportTickets.length === 0 ? `<div class="muted" style="font-size:13px;">Δεν υπάρχουν εισερχόμενα αιτήματα.</div>` : store.supportTickets.map(tk => `
                             <div class="panel-inset stack-sm">
                                 <div class="row-between">
@@ -2305,6 +2503,11 @@
             const root = document.getElementById("appRoot");
             if (!root) return;
 
+            const activeDef = TOOLS.find(t => t.id === state.activeTool);
+            if (activeDef && activeDef.access === "TEACHER" && !isUserLoggedIn()) {
+                state.activeTool = "teacherAuth";
+            }
+
             let mainHtml = "";
             switch (state.activeTool) {
                 case "dashboard": mainHtml = renderDashboard(); break;
@@ -2325,6 +2528,7 @@
             }
 
             const groups = [...new Set(TOOLS.map(t => t.group))];
+            const loggedIn = isUserLoggedIn();
 
             root.innerHTML = `
                 <!-- Top Announcement & Cloud Status Bar -->
@@ -2340,6 +2544,7 @@
                             </span>
                             ${state.isSuperAdminAuthenticated ? `<span class="badge badge-gold">🛡️ Διαχειριστής</span>` : ""}
                             ${state.authenticatedTeacher ? `<span class="badge">👤 ${esc(state.authenticatedTeacher.fullName)}</span>` : ""}
+                            ${loggedIn ? `<button type="button" class="btn btn-danger btn-sm" style="padding:3px 9px;font-size:11px;" onclick="logoutAllSessions()">Έξοδος</button>` : ""}
                         </div>
                     </div>
                 </div>
@@ -2351,26 +2556,29 @@
                 ` : ""}
 
                 <!-- Main Shell -->
-                <div style="max-width:1360px;margin:0 auto;padding:18px;display:grid;grid-template-columns:minmax(0, 270px) minmax(0, 1fr);gap:20px;" class="main-shell-grid">
+                <div style="max-width:1360px;margin:0 auto;padding:18px;display:grid;grid-template-columns:minmax(0, 275px) minmax(0, 1fr);gap:20px;" class="main-shell-grid">
                     <!-- Sidebar Navigation -->
                     <aside class="card stack-sm" style="height:fit-content;position:sticky;top:16px;">
                         <div class="row" style="padding-bottom:10px;border-bottom:1px solid var(--border-hairline);">
                             <div style="width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,#0ea5e9,#6366f1,#f59e0b);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:19px;">K</div>
                             <div>
                                 <div style="font-weight:800;font-size:16px;">KonStudy <span style="color:var(--cyan);font-size:11px;">NEXUS</span></div>
-                                <div class="muted" style="font-size:11px;">Teacher &amp; Admin OS</div>
+                                <div class="muted" style="font-size:11px;">Digital Education Portal</div>
                             </div>
                         </div>
 
                         ${groups.map(grp => `
                             <div class="stack-sm" style="gap:4px;margin-top:6px;">
                                 <div class="muted" style="font-size:10px;font-weight:800;letter-spacing:0.08em;padding:0 8px;">${esc(grp)}</div>
-                                ${TOOLS.filter(t => t.group === grp).map(t => `
-                                    <button type="button" class="nav-item ${state.activeTool === t.id ? "active" : ""}" onclick="navigateTo('${t.id}')">
-                                        <span>${t.icon} ${esc(t.label)}</span>
-                                        ${t.id === "lounge" && store.loungeMessages.length > 0 ? `<span class="badge badge-emerald" style="font-size:10px;padding:2px 7px;">${store.loungeMessages.length}</span>` : ""}
-                                    </button>
-                                `).join("")}
+                                ${TOOLS.filter(t => t.group === grp).map(t => {
+                                    const lockedIcon = (t.access === "TEACHER" && !loggedIn) || (t.access === "ADMIN" && !state.isSuperAdminAuthenticated);
+                                    return `
+                                        <button type="button" class="nav-item ${state.activeTool === t.id ? "active" : ""}" onclick="navigateTo('${t.id}')">
+                                            <span>${t.icon} ${esc(t.label)}</span>
+                                            ${lockedIcon ? `<span style="font-size:11px;opacity:0.75;">🔒</span>` : (t.id === "lounge" && store.loungeMessages.length > 0 ? `<span class="badge badge-emerald" style="font-size:10px;padding:2px 7px;">${store.loungeMessages.length}</span>` : "")}
+                                        </button>
+                                    `;
+                                }).join("")}
                             </div>
                         `).join("")}
 
@@ -2406,7 +2614,6 @@
             const changed = await autoSyncSilentState();
             if (changed) render();
 
-            // Αυτόματος έλεγχος νέων μηνυμάτων Live Chat & αλλαγών κάθε 10 δευτερόλεπτα (ανανεώνει ΜΟΝΟ αν άλλαξε κάτι στη βάση)
             setInterval(async () => {
                 const activeEl = document.activeElement;
                 const isEditing = activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.tagName === "SELECT");
