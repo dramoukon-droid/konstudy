@@ -117,6 +117,30 @@
             100% { transform: translateX(260%) skewX(-20deg); }
         }
 
+        @keyframes pulseCriticalRing {
+            0%, 100% { transform: scale(1); filter: drop-shadow(0 0 18px rgba(244, 63, 94, 0.65)); }
+            50% { transform: scale(1.025); filter: drop-shadow(0 0 34px rgba(244, 63, 94, 0.95)); }
+        }
+
+        @keyframes confettiFall {
+            0% { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(340px) rotate(720deg); opacity: 0; }
+        }
+
+        .exam-ring-critical {
+            animation: pulseCriticalRing 1.2s ease-in-out infinite;
+        }
+
+        .confetti-piece {
+            position: absolute;
+            top: -10px;
+            width: 10px;
+            height: 16px;
+            border-radius: 3px;
+            animation: confettiFall 2.4s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+            pointer-events: none;
+        }
+
         .app-entrance {
             animation: pageFadeScaleIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
         }
@@ -315,6 +339,17 @@
             box-shadow: 0 4px 14px rgba(251, 191, 36, 0.18);
         }
 
+        /* Ειδικό στυλ πλήρους οθόνης Προσομοίωσης Εξετάσεων */
+        #examFullscreenStage:fullscreen {
+            background: radial-gradient(circle at 50% 35%, #0f172a 0%, #03050a 100%);
+            padding: 32px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            overflow-y: auto;
+        }
+
         ::-webkit-scrollbar {
             width: 8px;
             height: 8px;
@@ -450,6 +485,73 @@
         })();
 
         // =========================================================================
+        // 0.5 WEB AUDIO API — ΣΥΝΘΕΤΙΚΑ ΗΧΗΤΙΚΑ ΕΦΕ (ΤΡΟΧΟΣ, ARENA, ΕΞΕΤΑΣΕΙΣ)
+        // =========================================================================
+        const SoundFX = (() => {
+            let ctx = null;
+            function getCtx() {
+                if (!ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) ctx = new AudioCtx();
+                }
+                if (ctx && ctx.state === "suspended") {
+                    ctx.resume().catch(() => {});
+                }
+                return ctx;
+            }
+
+            function playTone(freq, duration = 0.14, type = "sine", gainVal = 0.16, delay = 0) {
+                if (!state.soundEnabled) return;
+                const c = getCtx();
+                if (!c) return;
+                const now = c.currentTime + delay;
+                const osc = c.createOscillator();
+                const gain = c.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                gain.gain.setValueAtTime(gainVal, now);
+                gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
+                osc.connect(gain);
+                gain.connect(c.destination);
+                osc.start(now);
+                osc.stop(now + duration + 0.02);
+            }
+
+            return {
+                tick() {
+                    playTone(760, 0.032, "triangle", 0.12);
+                },
+                winFanfare() {
+                    playTone(523.25, 0.14, "triangle", 0.18, 0.00);
+                    playTone(659.25, 0.14, "triangle", 0.18, 0.11);
+                    playTone(783.99, 0.16, "triangle", 0.20, 0.22);
+                    playTone(1046.50, 0.42, "sine", 0.22, 0.34);
+                },
+                correct() {
+                    playTone(587.33, 0.12, "sine", 0.18, 0);
+                    playTone(880, 0.24, "sine", 0.20, 0.10);
+                },
+                wrong() {
+                    playTone(220, 0.16, "sawtooth", 0.14, 0);
+                    playTone(175, 0.26, "sawtooth", 0.14, 0.13);
+                },
+                examBell(kind = "start") {
+                    if (kind === "start") {
+                        playTone(660, 0.35, "sine", 0.22, 0);
+                        playTone(880, 0.55, "sine", 0.22, 0.25);
+                    } else if (kind === "warn") {
+                        playTone(740, 0.25, "triangle", 0.20, 0);
+                        playTone(740, 0.35, "triangle", 0.20, 0.30);
+                    } else {
+                        playTone(523.25, 0.30, "sine", 0.24, 0);
+                        playTone(440, 0.30, "sine", 0.24, 0.28);
+                        playTone(349.23, 0.70, "sine", 0.24, 0.56);
+                    }
+                }
+            };
+        })();
+
+        // =========================================================================
         // 1. ΒΑΣΙΚΕΣ ΡΥΘΜΙΣΕΙΣ, ΑΣΦΑΛΕΙΑ & ΚΑΤΑΣΤΑΣΗ ΕΦΑΡΜΟΓΗΣ (KONSTUDY NEXUS)
         // =========================================================================
         const STORAGE_KEY = "konstudy_nexus_production_store_v1";
@@ -463,6 +565,81 @@
 
         // SHA-256 hash για τον κωδικό Διαχειριστή "123456789"
         const DEFAULT_ADMIN_HASH = "15e2b0d3c33891ebb0f1ef609ec419420c20e320ce94c65fbc8c3312448eb225";
+        const DEFAULT_FIREBASE_DB_URL = "https://konstudy-77050-default-rtdb.firebaseio.com";
+
+        const BUILTIN_ARENA_QUIZZES = [
+            {
+                id: "quiz_math_g",
+                title: "Μαθηματικά Γ' Λυκείου — Όρια, Παράγωγοι & Συναρτήσεις",
+                grade: "Γ' Λυκείου",
+                questions: [
+                    {
+                        q: "Αν μια συνάρτηση f είναι παραγωγίσιμη στο x₀, τότε το f'(x₀) γεωμετρικά εκφράζει:",
+                        options: ["Το εμβαδόν κάτω από την καμπύλη", "Τον συντελεστή διεύθυνσης της εφαπτομένης στο (x₀, f(x₀))", "Την τετμημένη της ρίζας της f", "Τη μέση τιμή της συνάρτησης"],
+                        correctIndex: 1
+                    },
+                    {
+                        q: "Πόσο ισούται το όριο lim (x→0) [sin(x) / x] (με x σε ακτίνια);",
+                        options: ["0", "∞", "1", "-1"],
+                        correctIndex: 2
+                    },
+                    {
+                        q: "Αν f'(x) > 0 για κάθε x ∈ (α, β), τότε η f στο διάστημα (α, β) είναι:",
+                        options: ["Γνησίως φθίνουσα", "Σταθερή", "Γνησίως αύξουσα", "Κυρτή"],
+                        correctIndex: 2
+                    },
+                    {
+                        q: "Η παράγωγος της συνάρτησης f(x) = ln(x) για x > 0 είναι:",
+                        options: ["e^x", "1 / x", "-1 / x²", "x · ln(x)"],
+                        correctIndex: 1
+                    }
+                ]
+            },
+            {
+                id: "quiz_phys_g",
+                title: "Φυσική Γ' Λυκείου — Ταλαντώσεις, Κρούσεις & Ηλεκτρομαγνητισμός",
+                grade: "Γ' Λυκείου",
+                questions: [
+                    {
+                        q: "Στην Απλή Αρμονική Ταλάντωση (ΑΑΤ), η συνισταμένη δύναμη επαναφοράς δίνεται από τη σχέση:",
+                        options: ["F = +D·x", "F = -D·x", "F = m·g", "F = -k·v²"],
+                        correctIndex: 1
+                    },
+                    {
+                        q: "Σε κάθε κρούση μονωμένου συστήματος δύο σωμάτων διατηρείται πάντα:",
+                        options: ["Η κινητική ενέργεια", "Η ολική ορμή του συστήματος", "Η δυναμική ενέργεια", "Η ταχύτητα κάθε σώματος"],
+                        correctIndex: 1
+                    },
+                    {
+                        q: "Η μονάδα μέτρησης της μαγνητικής ροής Φ στο Διεθνές Σύστημα (SI) είναι το:",
+                        options: ["Tesla (T)", "Henry (H)", "Weber (Wb)", "Farad (F)"],
+                        correctIndex: 2
+                    }
+                ]
+            },
+            {
+                id: "quiz_general_lyk",
+                title: "Γενικές Γνώσεις & Ιστορία Λυκείου — Γρήγορος Γύρος",
+                grade: "Α', Β' & Γ' Λυκείου",
+                questions: [
+                    {
+                        q: "Ποια χρονολογία πραγματοποιήθηκε η Ναυμαχία της Σαλαμίνας;",
+                        options: ["490 π.Χ.", "480 π.Χ.", "431 π.Χ.", "338 π.Χ."],
+                        correctIndex: 1
+                    },
+                    {
+                        q: "Ποιο είναι το χημικό σύμβολο του Νατρίου;",
+                        options: ["N", "K", "Na", "Ni"],
+                        correctIndex: 2
+                    },
+                    {
+                        q: "Ποιος διατύπωσε τους τρεις θεμελιώδεις νόμους της Κλασικής Μηχανικής;",
+                        options: ["Γαλιλαίος Γαλιλέι", "Ισαάκ Νεύτων", "Άλμπερτ Αϊνστάιν", "Γιοχάνες Κέπλερ"],
+                        correctIndex: 1
+                    }
+                ]
+            }
+        ];
 
         const LYKEIO_GRADES = [
             {
@@ -493,7 +670,7 @@
                 diofantosHtmlUrl: "https://ebooks.edu.gr/ebooks/v2/classcourseshtml.jsp?classcode=K11",
                 diofantosMainUrl: "https://ebooks.edu.gr/ebooks/v2/class-main.jsp?classcode=K11",
                 diofantosPdfUrl: "https://ebooks.edu.gr/ebooks/v2/classcoursespdf.jsp?classcode=K11",
-                highlights: ["Μαθηματικά Γεν. Παιδείας & Προσανατολισμού", "Φυσική, Χημεία & Βιολογία", "Αρχαία, Λατιικά, Ιστορία & Λογοτεχνία", "Εισαγωγή στις Αρχές της Επιστήμης των Η/Υ"]
+                highlights: ["Μαθηματικά Γεν. Παιδείας & Προσανατολισμού", "Φυσική, Χημεία & Βιολογία", "Αρχαία, Λατινικά, Ιστορία & Λογοτεχνία", "Εισαγωγή στις Αρχές της Επιστήμης των Η/Υ"]
             },
             {
                 id: "G_LYKEIOU",
@@ -515,6 +692,9 @@
         const TOOLS = [
             { id: "dashboard", label: "Αρχική — Πύλη Λυκείου", group: "ΑΝΟΙΧΤΗ ΠΡΟΣΒΑΣΗ (ΧΩΡΙΣ ΚΩΔΙΚΟ)", icon: "⌂", access: "PUBLIC" },
             { id: "diofantos", label: "Εμπλουτισμένα Βιβλία Διόφαντος", group: "ΑΝΟΙΧΤΗ ΠΡΟΣΒΑΣΗ (ΧΩΡΙΣ ΚΩΔΙΚΟ)", icon: "📚", access: "PUBLIC" },
+            { id: "liveArena", label: "KonStudy Live Arena (Kahoot)", group: "ΑΝΟΙΧΤΗ ΠΡΟΣΒΑΣΗ (ΧΩΡΙΣ ΚΩΔΙΚΟ)", icon: "🏆", access: "PUBLIC" },
+            { id: "examMode", label: "Κέντρο Προσομοίωσης Εξετάσεων", group: "ΑΝΟΙΧΤΗ ΠΡΟΣΒΑΣΗ (ΧΩΡΙΣ ΚΩΔΙΚΟ)", icon: "⏱️", access: "PUBLIC" },
+            { id: "spinWheel", label: "Ψηφιακός Τροχός Τύχης Τάξης", group: "ΑΝΟΙΧΤΗ ΠΡΟΣΒΑΣΗ (ΧΩΡΙΣ ΚΩΔΙΚΟ)", icon: "🎡", access: "PUBLIC" },
             { id: "simulators", label: "Διαδραστικά Εργαστήρια 3D", group: "ΑΝΟΙΧΤΗ ΠΡΟΣΒΑΣΗ (ΧΩΡΙΣ ΚΩΔΙΚΟ)", icon: "🧪", access: "PUBLIC" },
             { id: "historyMaps", label: "Ιστορικοί Χάρτες & Χρονογραμμή", group: "ΑΝΟΙΧΤΗ ΠΡΟΣΒΑΣΗ (ΧΩΡΙΣ ΚΩΔΙΚΟ)", icon: "🗺️", access: "PUBLIC" },
             { id: "sciCalc", label: "Επιστημονικό Κομπιουτεράκι & SI", group: "ΑΝΟΙΧΤΗ ΠΡΟΣΒΑΣΗ (ΧΩΡΙΣ ΚΩΔΙΚΟ)", icon: "🧮", access: "PUBLIC" },
@@ -577,7 +757,7 @@
                     adminPasswordHash: DEFAULT_ADMIN_HASH,
                     credlyUrl: "https://www.credly.com/users/konstantinos-dramountanis",
                     geminiApiKey: "",
-                    firebaseDbUrl: ""
+                    firebaseDbUrl: DEFAULT_FIREBASE_DB_URL
                 },
                 emailConfig: {
                     publicKey: "",
@@ -589,6 +769,17 @@
                     type: "warning",
                     title: "Επίσημη Ανακοίνωση Πλατφόρμας",
                     message: "Καλώς ήρθατε στο KonStudy Nexus. Όλα τα εμπλουτισμένα βιβλία Διόφαντος Α', Β' και Γ' Λυκείου είναι ενεργά."
+                },
+                customArenaQuizzes: [],
+                liveArenaSession: {
+                    pin: "",
+                    status: "IDLE", // IDLE | LOBBY | QUESTION | REVEAL | PODIUM
+                    quizTitle: "",
+                    questions: [],
+                    currentQuestionIndex: 0,
+                    questionStartedAt: 0,
+                    questionDurationSec: 25,
+                    players: {}
                 },
                 teachers: [
                     {
@@ -661,6 +852,7 @@
             activeTool: "dashboard",
             selectedGradeId: "G_LYKEIOU",
             mobileMenuOpen: false,
+            soundEnabled: true,
             isSuperAdminAuthenticated: false,
             authenticatedTeacher: null,
             lastActivityAt: Date.now(),
@@ -682,7 +874,31 @@
             adminEditTeacherId: null,
             cloudSyncStatus: "OFFLINE",
             lastCloudSyncTime: null,
-            cloudSyncError: ""
+            cloudSyncError: "",
+            // Κατάσταση KonStudy Live Arena (Kahoot)
+            arenaRole: "SELECT", // SELECT | HOST | PLAYER | BUILDER
+            arenaSelectedQuizId: "quiz_math_g",
+            arenaPlayerId: "",
+            arenaPlayerName: "",
+            arenaJoinedPin: "",
+            arenaBuilderTitle: "",
+            arenaBuilderQuestions: [
+                { q: "", options: ["", "", "", ""], correctIndex: 0 }
+            ],
+            // Κατάσταση Κέντρου Προσομοίωσης Εξετάσεων
+            examTitle: "Διαγώνισμα Μαθηματικών Προσανατολισμού — Γ' Λυκείου",
+            examTotalSec: 45 * 60,
+            examRemainingSec: 45 * 60,
+            examRunning: false,
+            examWarned15: false,
+            examWarned5: false,
+            // Κατάσταση Ψηφιακού Τροχού Τύχης
+            wheelRawText: "Μαρία Κ.\nΓιώργος Π.\nΕλένη Δ.\nΝίκος Μ.\nΑναστασία Σ.\nΚωνσταντίνος Α.\nΣοφία Λ.\nΔημήτρης Τ.",
+            wheelRotationDeg: 0,
+            wheelSpinning: false,
+            wheelWinner: "",
+            wheelWinnerIndex: -1,
+            wheelShowConfetti: false
         };
 
         // =========================================================================
@@ -755,7 +971,7 @@
             const def = createDefaultStore();
             const localDbUrl = normalizeFirebaseDbUrl(store.adminConfig?.firebaseDbUrl || "");
             const incomingDbUrl = normalizeFirebaseDbUrl(incoming?.adminConfig?.firebaseDbUrl || "");
-            const effectiveDbUrl = incomingDbUrl || localDbUrl;
+            const effectiveDbUrl = incomingDbUrl || localDbUrl || DEFAULT_FIREBASE_DB_URL;
 
             store = {
                 ...def,
@@ -768,6 +984,12 @@
                 },
                 emailConfig: { ...def.emailConfig, ...(incoming?.emailConfig || {}) },
                 bannerConfig: { ...def.bannerConfig, ...(incoming?.bannerConfig || {}) },
+                customArenaQuizzes: Array.isArray(incoming?.customArenaQuizzes) ? incoming.customArenaQuizzes : def.customArenaQuizzes,
+                liveArenaSession: {
+                    ...def.liveArenaSession,
+                    ...(incoming?.liveArenaSession || {}),
+                    players: incoming?.liveArenaSession?.players || {}
+                },
                 teachers: Array.isArray(incoming?.teachers) ? incoming.teachers : def.teachers,
                 examEvents: Array.isArray(incoming?.examEvents) ? incoming.examEvents : def.examEvents,
                 loungeMessages: Array.isArray(incoming?.loungeMessages) ? incoming.loungeMessages : def.loungeMessages,
@@ -809,12 +1031,12 @@
                     const parsed = JSON.parse(raw);
                     mergeRemoteStore(parsed);
                     store.adminConfig.adminPasswordHash = DEFAULT_ADMIN_HASH;
-                    if (!store.adminConfig.firebaseDbUrl && backupUrl) {
-                        store.adminConfig.firebaseDbUrl = backupUrl;
+                    if (!store.adminConfig.firebaseDbUrl) {
+                        store.adminConfig.firebaseDbUrl = backupUrl || DEFAULT_FIREBASE_DB_URL;
                     }
                     localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-                } else if (backupUrl) {
-                    store.adminConfig.firebaseDbUrl = backupUrl;
+                } else {
+                    store.adminConfig.firebaseDbUrl = backupUrl || DEFAULT_FIREBASE_DB_URL;
                 }
                 state.cookieConsentAccepted = localStorage.getItem(CONSENT_KEY) === "accepted";
             } catch (_) {}
@@ -1519,6 +1741,344 @@
         }
 
         // =========================================================================
+        // 5.5 KONSTUDY LIVE ARENA (KAHOOT), EXAM MODE & SPIN THE WHEEL
+        // =========================================================================
+        function getAllArenaQuizzes() {
+            const custom = Array.isArray(store.customArenaQuizzes) ? store.customArenaQuizzes : [];
+            return [...BUILTIN_ARENA_QUIZZES, ...custom];
+        }
+
+        function arenaAddBuilderQuestion() {
+            state.arenaBuilderQuestions.push({ q: "", options: ["", "", "", ""], correctIndex: 0 });
+            render();
+        }
+
+        function arenaRemoveBuilderQuestion(idx) {
+            if (state.arenaBuilderQuestions.length <= 1) return;
+            state.arenaBuilderQuestions.splice(idx, 1);
+            render();
+        }
+
+        function arenaUpdateBuilderField(idx, field, optIdx, value) {
+            const item = state.arenaBuilderQuestions[idx];
+            if (!item) return;
+            if (field === "q") item.q = value;
+            else if (field === "opt") item.options[optIdx] = value;
+            else if (field === "correct") {
+                item.correctIndex = Number(value);
+                render();
+            }
+        }
+
+        function arenaSaveCustomQuiz() {
+            const title = (state.arenaBuilderTitle || "").trim();
+            if (!title) {
+                showToast("Δώστε έναν τίτλο για το κουίζ σας.", "warning");
+                return;
+            }
+            const validQuestions = [];
+            for (const item of state.arenaBuilderQuestions) {
+                const qText = (item.q || "").trim();
+                const opts = item.options.map(o => (o || "").trim());
+                if (!qText || opts.some(o => !o)) {
+                    showToast("Συμπληρώστε την ερώτηση και τις 4 απαντήσεις σε όλα τα βήματα.", "warning");
+                    return;
+                }
+                validQuestions.push({
+                    q: qText,
+                    options: opts,
+                    correctIndex: Number(item.correctIndex) || 0
+                });
+            }
+            const newQuiz = {
+                id: "cquiz_" + Date.now(),
+                title,
+                grade: "Προσαρμοσμένο Κουίζ",
+                questions: validQuestions
+            };
+            if (!Array.isArray(store.customArenaQuizzes)) store.customArenaQuizzes = [];
+            store.customArenaQuizzes.unshift(newQuiz);
+            state.arenaSelectedQuizId = newQuiz.id;
+            state.arenaRole = "SELECT";
+            state.arenaBuilderTitle = "";
+            state.arenaBuilderQuestions = [{ q: "", options: ["", "", "", ""], correctIndex: 0 }];
+            persistStore();
+            SoundFX.correct();
+            showToast(`Το κουίζ «${title}» αποθηκεύτηκε και συγχρονίστηκε!`, "success");
+            render();
+        }
+
+        function arenaHostCreateRoom() {
+            const allQuizzes = getAllArenaQuizzes();
+            const quiz = allQuizzes.find(q => q.id === state.arenaSelectedQuizId) || allQuizzes[0];
+            if (!quiz) return;
+            const pin = String(Math.floor(1000 + Math.random() * 9000));
+            store.liveArenaSession = {
+                pin,
+                status: "LOBBY",
+                quizTitle: quiz.title,
+                questions: quiz.questions,
+                currentQuestionIndex: 0,
+                questionStartedAt: 0,
+                questionDurationSec: 25,
+                players: {}
+            };
+            state.arenaRole = "HOST";
+            persistStore();
+            SoundFX.winFanfare();
+            showToast(`Το δωμάτιο άνοιξε με PIN: ${pin}`, "success");
+            render();
+        }
+
+        function arenaHostStartQuestion(qIdx = 0) {
+            const sess = store.liveArenaSession;
+            if (!sess || !sess.questions || qIdx >= sess.questions.length) {
+                sess.status = "PODIUM";
+                persistStore();
+                SoundFX.winFanfare();
+                render();
+                return;
+            }
+            sess.status = "QUESTION";
+            sess.currentQuestionIndex = qIdx;
+            sess.questionStartedAt = Date.now();
+            Object.values(sess.players || {}).forEach(p => {
+                p.lastAnswerIndex = null;
+                p.lastPointsEarned = 0;
+            });
+            persistStore();
+            SoundFX.tick();
+            render();
+        }
+
+        function arenaHostRevealAnswer() {
+            const sess = store.liveArenaSession;
+            if (!sess) return;
+            sess.status = "REVEAL";
+            persistStore();
+            SoundFX.correct();
+            render();
+        }
+
+        function arenaHostCloseRoom() {
+            store.liveArenaSession = {
+                pin: "",
+                status: "IDLE",
+                quizTitle: "",
+                questions: [],
+                currentQuestionIndex: 0,
+                questionStartedAt: 0,
+                questionDurationSec: 25,
+                players: {}
+            };
+            state.arenaRole = "SELECT";
+            persistStore();
+            showToast("Η αίθουσα KonStudy Live Arena έκλεισε.", "info");
+            render();
+        }
+
+        async function arenaPlayerJoin() {
+            const pin = (document.getElementById("arenaJoinPinInp")?.value || "").trim();
+            const nick = (document.getElementById("arenaJoinNickInp")?.value || "").trim();
+            if (!pin || !nick) {
+                showToast("Συμπληρώστε PIN δωματίου και ψευδώνυμο.", "warning");
+                return;
+            }
+            await pullFromFirebaseCloud(false);
+            const sess = store.liveArenaSession;
+            if (!sess || sess.status === "IDLE" || sess.pin !== pin) {
+                showToast("Δεν βρέθηκε ενεργό δωμάτιο με αυτό το PIN. Ελέγξτε τον κωδικό.", "error");
+                return;
+            }
+            const pid = state.arenaPlayerId || ("plr_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5));
+            state.arenaPlayerId = pid;
+            state.arenaPlayerName = nick;
+            state.arenaJoinedPin = pin;
+            state.arenaRole = "PLAYER";
+            if (!sess.players) sess.players = {};
+            if (!sess.players[pid]) {
+                sess.players[pid] = {
+                    id: pid,
+                    name: nick,
+                    score: 0,
+                    lastAnswerIndex: null,
+                    lastPointsEarned: 0
+                };
+            }
+            persistStore();
+            SoundFX.correct();
+            showToast(`Μπήκατε στην αίθουσα ως ${nick}!`, "success");
+            render();
+        }
+
+        function arenaPlayerSubmitAnswer(optIdx) {
+            const sess = store.liveArenaSession;
+            if (!sess || sess.status !== "QUESTION") return;
+            const player = sess.players?.[state.arenaPlayerId];
+            if (!player || player.lastAnswerIndex !== null) return;
+
+            const qObj = sess.questions[sess.currentQuestionIndex];
+            const isCorrect = optIdx === qObj.correctIndex;
+            const elapsedSec = Math.max(0, (Date.now() - (sess.questionStartedAt || Date.now())) / 1000);
+            const ratio = Math.max(0.2, 1 - elapsedSec / (sess.questionDurationSec || 25));
+            const earned = isCorrect ? Math.round(500 + 500 * ratio) : 0;
+
+            player.lastAnswerIndex = optIdx;
+            player.lastPointsEarned = earned;
+            player.score = (player.score || 0) + earned;
+            persistStore();
+            if (isCorrect) SoundFX.correct();
+            else SoundFX.wrong();
+            render();
+        }
+
+        // --- Κέντρο Προσομοίωσης Εξετάσεων (Proctor HUD) ---
+        function setExamPreset(minutes, label) {
+            state.examRunning = false;
+            state.examTotalSec = minutes * 60;
+            state.examRemainingSec = minutes * 60;
+            state.examWarned15 = false;
+            state.examWarned5 = false;
+            if (label) state.examTitle = label;
+            render();
+        }
+
+        function applyCustomExamMinutes() {
+            const mins = parseInt(document.getElementById("examCustomMinInp")?.value || "0", 10);
+            if (!mins || mins < 1 || mins > 360) {
+                showToast("Εισαγάγετε έγκυρη διάρκεια από 1 έως 360 λεπτά.", "warning");
+                return;
+            }
+            setExamPreset(mins);
+            showToast(`Ορίστηκε διάρκεια ${mins} λεπτών.`, "success");
+        }
+
+        function toggleExamRunning() {
+            if (state.examRemainingSec <= 0) {
+                state.examRemainingSec = state.examTotalSec;
+                state.examWarned15 = false;
+                state.examWarned5 = false;
+            }
+            state.examRunning = !state.examRunning;
+            if (state.examRunning) {
+                SoundFX.examBell("start");
+            }
+            render();
+        }
+
+        function resetExamTimer() {
+            state.examRunning = false;
+            state.examRemainingSec = state.examTotalSec;
+            state.examWarned15 = false;
+            state.examWarned5 = false;
+            render();
+        }
+
+        function toggleExamFullscreen() {
+            const el = document.getElementById("examFullscreenStage");
+            if (!el) return;
+            if (!document.fullscreenElement) {
+                el.requestFullscreen().catch(() => {
+                    showToast("Ο browser δεν επέτρεψε αυτόματη πλήρη οθόνη.", "warning");
+                });
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        }
+
+        function formatSecondsHHMMSS(totalSec) {
+            const s = Math.max(0, Math.floor(totalSec));
+            const hrs = Math.floor(s / 3600);
+            const mins = Math.floor((s % 3600) / 60);
+            const secs = s % 60;
+            if (hrs > 0) {
+                return `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+            }
+            return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+        }
+
+        // --- Ψηφιακός Τροχός Τύχης Τάξης (Spin the Wheel) ---
+        function parseWheelItems() {
+            return String(state.wheelRawText || "")
+                .split(/[\n,;]+/)
+                .map(s => s.trim())
+                .filter(Boolean);
+        }
+
+        function spinClassroomWheel() {
+            if (state.wheelSpinning) return;
+            const items = parseWheelItems();
+            if (items.length < 2) {
+                showToast("Γράψτε τουλάχιστον 2 επιλογές/ονόματα για να γυρίσει ο τροχός!", "warning");
+                return;
+            }
+
+            state.wheelSpinning = true;
+            state.wheelWinner = "";
+            state.wheelWinnerIndex = -1;
+            state.wheelShowConfetti = false;
+            render();
+
+            const startRot = state.wheelRotationDeg;
+            const extraSpins = (6 + Math.floor(Math.random() * 4)) * 360;
+            const randomOffset = Math.floor(Math.random() * 360);
+            const targetRot = startRot + extraSpins + randomOffset;
+            const durationMs = 4400;
+            const startTime = performance.now();
+            const sliceAngle = 360 / items.length;
+            let lastSpokeIndex = Math.floor(startRot / sliceAngle);
+
+            function animateWheel(now) {
+                const elapsed = now - startTime;
+                const progress = Math.min(1, elapsed / durationMs);
+                // Ease-out quintic για ρεαλιστική επιβράδυνση
+                const eased = 1 - Math.pow(1 - progress, 5);
+                const currentRot = startRot + (targetRot - startRot) * eased;
+                state.wheelRotationDeg = currentRot;
+
+                const currentSpoke = Math.floor(currentRot / sliceAngle);
+                if (currentSpoke !== lastSpokeIndex) {
+                    lastSpokeIndex = currentSpoke;
+                    SoundFX.tick();
+                }
+
+                const svgGroup = document.getElementById("wheelRotorGroup");
+                if (svgGroup) {
+                    svgGroup.setAttribute("transform", `rotate(${currentRot} 200 200)`);
+                }
+
+                if (progress < 1) {
+                    requestAnimationFrame(animateWheel);
+                } else {
+                    state.wheelSpinning = false;
+                    // Ο δείκτης βρίσκεται στην κορυφή (0° / 360°). Υπολογισμός τομέα κάτω από τον δείκτη:
+                    const normalized = ((currentRot % 360) + 360) % 360;
+                    const pointerAngle = (360 - normalized) % 360;
+                    const winIdx = Math.floor(pointerAngle / sliceAngle) % items.length;
+                    state.wheelWinnerIndex = winIdx;
+                    state.wheelWinner = items[winIdx];
+                    state.wheelShowConfetti = true;
+                    SoundFX.winFanfare();
+                    render();
+                }
+            }
+
+            requestAnimationFrame(animateWheel);
+        }
+
+        function removeWheelWinnerAndContinue() {
+            if (state.wheelWinnerIndex < 0) return;
+            const items = parseWheelItems();
+            items.splice(state.wheelWinnerIndex, 1);
+            state.wheelRawText = items.join("\n");
+            state.wheelWinner = "";
+            state.wheelWinnerIndex = -1;
+            state.wheelShowConfetti = false;
+            showToast("Ο επιλεγμένος αφαιρέθηκε από τη λίστα για τον επόμενο γύρο.", "info");
+            render();
+        }
+
+        // =========================================================================
         // 6. GEMINI AI ΕΡΓΑΛΕΙΑ ΕΚΠΑΙΔΕΥΤΙΚΩΝ & ΔΙΑΧΕΙΡΙΣΤΗ
         // =========================================================================
         async function runGeminiTask(mode) {
@@ -1948,7 +2508,7 @@
                                     Το ψηφιακό κέντρο μελέτης για <span class="bg-gradient-to-r from-sky-400 via-indigo-300 to-amber-300 bg-clip-text text-transparent">Α', Β' &amp; Γ' Λυκείου</span>
                                 </h1>
                                 <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
-                                    Επιλέξτε την τάξη σας για να μεταβείτε απευθείας στα επίσημα <strong>Εμπλουτισμένα HTML Βιβλία Διόφαντος</strong>, ή χρησιμοποιήστε ελεύθερα χωρίς κωδικό τα διαδραστικά εργαστήρια, τους ιστορικούς χάρτες, το επιστημονικό κομπιουτεράκι και το ημερολόγιο διαγωνισμάτων.
+                                    Επιλέξτε την τάξη σας για να μεταβείτε απευθείας στα επίσημα <strong>Εμπλουτισμένα HTML Βιβλία Διόφαντος</strong>, ή χρησιμοποιήστε ελεύθερα χωρίς κωδικό το <strong>KonStudy Live Arena (Kahoot)</strong>, το <strong>Κέντρο Προσομοίωσης Εξετάσεων</strong>, τον <strong>Τροχό Τύχης</strong> και τα εργαστήρια 3D.
                                 </p>
                             </div>
 
@@ -2032,27 +2592,554 @@
                     </div>
 
                     <div>
-                        <h2 class="text-lg font-extrabold text-white mb-3 px-1">2. Ανοιχτά Εργαλεία Λυκείου (Χωρίς Κωδικό)</h2>
-                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <h2 class="text-lg font-extrabold text-white mb-3 px-1">2. Διαδραστικά Εργαλεία Τάξης &amp; Μελέτης (Χωρίς Κωδικό)</h2>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <div onclick="setTool('liveArena')" class="glass-card p-5 cursor-pointer border-amber-400/35">
+                                <div class="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-2xl mb-3">🏆</div>
+                                <h3 class="font-bold text-white text-base mb-1">KonStudy Live Arena (Kahoot)</h3>
+                                <p class="text-xs text-slate-400 leading-relaxed">Ζωντανό παιχνίδι γνώσεων στην τάξη με PIN δωματίου, δικά σου κουίζ, πόντους ταχύτητας και Βάθρο Top 3.</p>
+                            </div>
+                            <div onclick="setTool('examMode')" class="glass-card p-5 cursor-pointer border-sky-400/35">
+                                <div class="w-11 h-11 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-2xl mb-3">⏱️</div>
+                                <h3 class="font-bold text-white text-base mb-1">Κέντρο Προσομοίωσης Εξετάσεων</h3>
+                                <p class="text-xs text-slate-400 leading-relaxed">Πλήρης οθόνη προτζέκτορα τάξης με δακτύλιο προόδου, 45'/2ωρο/3ωρο Πανελλαδικών και ηχητικά σήματα.</p>
+                            </div>
+                            <div onclick="setTool('spinWheel')" class="glass-card p-5 cursor-pointer border-emerald-400/35">
+                                <div class="w-11 h-11 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-2xl mb-3">🎡</div>
+                                <h3 class="font-bold text-white text-base mb-1">Ψηφιακός Τροχός Τύχης</h3>
+                                <p class="text-xs text-slate-400 leading-relaxed">Γράψε ό,τι θες (ονόματα, ομάδες, θέματα) και γύρισε τον τροχό με ήχους και κομφετί νικητή.</p>
+                            </div>
                             <div onclick="setTool('simulators')" class="glass-card p-5 cursor-pointer">
-                                <div class="w-11 h-11 rounded-2xl bg-sky-500/15 border border-sky-400/35 flex items-center justify-center text-2xl mb-3">🧪</div>
-                                <h3 class="font-bold text-white text-base mb-1">Διαδραστικά Εργαστήρια</h3>
-                                <p class="text-xs text-slate-400 leading-relaxed">Προσομοιώσεις PhET 3D, GeoGebra και διαδραστικά πειράματα Φυσικής &amp; Χημείας.</p>
+                                <div class="w-11 h-11 rounded-2xl bg-indigo-500/15 border border-indigo-400/35 flex items-center justify-center text-2xl mb-3">🧪</div>
+                                <h3 class="font-bold text-white text-base mb-1">Διαδραστικά Εργαστήρια 3D</h3>
+                                <p class="text-xs text-slate-400 leading-relaxed">Προσομοιώσεις PhET 3D, GeoGebra, NASA Eyes και διαδραστικά πειράματα Φυσικής &amp; Χημείας.</p>
                             </div>
                             <div onclick="setTool('historyMaps')" class="glass-card p-5 cursor-pointer">
-                                <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center text-2xl mb-3">🗺️</div>
+                                <div class="w-11 h-11 rounded-2xl bg-rose-500/15 border border-rose-400/35 flex items-center justify-center text-2xl mb-3">🗺️</div>
                                 <h3 class="font-bold text-white text-base mb-1">Ιστορικοί Χάρτες</h3>
                                 <p class="text-xs text-slate-400 leading-relaxed">Χρονογραμμή &amp; γεωγραφική εξερεύνηση από την Κλασική Ελλάδα έως τη νεότερη ιστορία.</p>
                             </div>
                             <div onclick="setTool('sciCalc')" class="glass-card p-5 cursor-pointer">
-                                <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center text-2xl mb-3">🧮</div>
+                                <div class="w-11 h-11 rounded-2xl bg-purple-500/15 border border-purple-400/35 flex items-center justify-center text-2xl mb-3">🧮</div>
                                 <h3 class="font-bold text-white text-base mb-1">Επιστημονικό Κομπιουτεράκι</h3>
                                 <p class="text-xs text-slate-400 leading-relaxed">Τριγωνομετρικές συναρτήσεις, λογάριθμοι και μετατροπέας μονάδων SI.</p>
                             </div>
-                            <div onclick="setTool('examCalendar')" class="glass-card p-5 cursor-pointer">
-                                <div class="w-11 h-11 rounded-2xl bg-purple-500/15 border border-purple-400/35 flex items-center justify-center text-2xl mb-3">📅</div>
-                                <h3 class="font-bold text-white text-base mb-1">Ημερολόγιο Διαγωνισμάτων</h3>
-                                <p class="text-xs text-slate-400 leading-relaxed">Προβολή και προγραμματισμός διαγωνισμάτων Α', Β' και Γ' Λυκείου.</p>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderLiveArenaView() {
+            const sess = store.liveArenaSession || { status: "IDLE", players: {} };
+            const allQuizzes = getAllArenaQuizzes();
+            const playersArr = Object.values(sess.players || {}).sort((a, b) => (b.score || 0) - (a.score || 0));
+            const tileThemes = [
+                { bg: "from-rose-600 to-rose-500", border: "border-rose-300/50", shape: "▲", label: "Α" },
+                { bg: "from-sky-600 to-sky-500", border: "border-sky-300/50", shape: "◆", label: "Β" },
+                { bg: "from-amber-500 to-amber-400 text-slate-950", border: "border-amber-200/60", shape: "●", label: "Γ" },
+                { bg: "from-emerald-600 to-emerald-500", border: "border-emerald-300/50", shape: "■", label: "Δ" }
+            ];
+
+            // Δημιουργός νέου κουίζ (100% ελεύθερο)
+            if (state.arenaRole === "BUILDER") {
+                return `
+                    <div class="space-y-6">
+                        <div class="glass-panel p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div>
+                                <div class="text-xs font-extrabold text-amber-300 uppercase">✨ ΔΗΜΙΟΥΡΓΟΣ ΚΟΥΙΖ KONSTUDY ARENA</div>
+                                <h2 class="text-2xl font-black text-white mt-1">Φτιάξε το δικό σου Live Quiz</h2>
+                            </div>
+                            <button onclick="state.arenaRole='SELECT'; render();" class="btn-secondary text-xs">← Επιστροφή στην Αρένα</button>
+                        </div>
+
+                        <div class="glass-panel p-6 space-y-5">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-300 mb-1.5">Τίτλος Κουίζ / Ενότητας *</label>
+                                <input type="text" value="${escapeHtml(state.arenaBuilderTitle)}"
+                                       oninput="state.arenaBuilderTitle = this.value"
+                                       placeholder="π.χ. Άλγεβρα Α' Λυκείου — Εξισώσεις 2ου Βαθμού" class="nexus-input">
+                            </div>
+
+                            <div class="space-y-4">
+                                ${state.arenaBuilderQuestions.map((item, idx) => `
+                                    <div class="p-4 rounded-2xl bg-slate-950/75 border border-slate-800 space-y-3">
+                                        <div class="flex items-center justify-between">
+                                            <span class="text-xs font-extrabold text-sky-300 uppercase">Ερώτηση #${idx + 1}</span>
+                                            ${state.arenaBuilderQuestions.length > 1 ? `<button onclick="arenaRemoveBuilderQuestion(${idx})" class="btn-danger text-xs">✕ Αφαίρεση</button>` : ""}
+                                        </div>
+                                        <input type="text" value="${escapeHtml(item.q)}"
+                                               oninput="arenaUpdateBuilderField(${idx}, 'q', 0, this.value)"
+                                               placeholder="Γράψτε την εκφώνηση της ερώτησης..." class="nexus-input">
+                                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                            ${item.options.map((opt, oIdx) => `
+                                                <div class="flex items-center gap-2">
+                                                    <input type="radio" name="correct_${idx}" ${item.correctIndex === oIdx ? "checked" : ""}
+                                                           onchange="arenaUpdateBuilderField(${idx}, 'correct', ${oIdx}, ${oIdx})"
+                                                           title="Επιλογή ως σωστή απάντηση" class="w-4 h-4 accent-emerald-400 cursor-pointer">
+                                                    <input type="text" value="${escapeHtml(opt)}"
+                                                           oninput="arenaUpdateBuilderField(${idx}, 'opt', ${oIdx}, this.value)"
+                                                           placeholder="Επιλογή ${tileThemes[oIdx].label} ${item.correctIndex === oIdx ? "(Σωστή ✔)" : ""}"
+                                                           class="nexus-input ${item.correctIndex === oIdx ? "!border-emerald-400/60" : ""}">
+                                                </div>
+                                            `).join("")}
+                                        </div>
+                                    </div>
+                                `).join("")}
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-3">
+                                <button onclick="arenaAddBuilderQuestion()" class="btn-secondary">+ Προσθήκη Επόμενης Ερώτησης</button>
+                                <button onclick="arenaSaveCustomQuiz()" class="btn-luminous">💾 Αποθήκευση Κουίζ &amp; Έναρξη</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Προβολή Παρουσιαστή / Προτζέκτορα Τάξης (HOST)
+            if (state.arenaRole === "HOST" && sess.status !== "IDLE") {
+                const qObj = sess.questions[sess.currentQuestionIndex];
+                const answeredCount = playersArr.filter(p => p.lastAnswerIndex !== null).length;
+
+                return `
+                    <div class="space-y-6">
+                        <div class="glass-panel p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 border-amber-400/45">
+                            <div class="flex items-center gap-4">
+                                <div class="px-4 py-2 rounded-2xl bg-amber-400 text-slate-950 font-black text-center shadow-lg">
+                                    <div class="text-[10px] uppercase tracking-wider">PIN ΔΩΜΑΤΙΟΥ</div>
+                                    <div class="text-2xl sm:text-3xl font-mono tracking-widest">${escapeHtml(sess.pin)}</div>
+                                </div>
+                                <div>
+                                    <div class="text-xs font-bold text-amber-300 uppercase">🏆 KONSTUDY LIVE ARENA • ΠΡΟΒΟΛΗ ΤΑΞΗΣ</div>
+                                    <h2 class="text-lg sm:text-xl font-black text-white">${escapeHtml(sess.quizTitle)}</h2>
+                                    <div class="text-xs text-slate-400">Συνδεδεμένοι παίκτες: <strong class="text-emerald-300">${playersArr.length}</strong></div>
+                                </div>
+                            </div>
+                            <button onclick="arenaHostCloseRoom()" class="btn-danger">Τερματισμός Παιχνιδιού</button>
+                        </div>
+
+                        ${sess.status === "LOBBY" ? `
+                            <div class="glass-panel p-6 sm:p-8 text-center space-y-6">
+                                <div class="space-y-2">
+                                    <h3 class="text-2xl sm:text-3xl font-black text-white">Αναμονή Παικτών στην Αίθουσα</h3>
+                                    <p class="text-sm text-slate-300">Οι μαθητές μπαίνουν από το κινητό τους στο <strong>KonStudy Live Arena</strong> με PIN <strong class="text-amber-300 font-mono text-lg">${escapeHtml(sess.pin)}</strong></p>
+                                </div>
+                                <div class="flex flex-wrap items-center justify-center gap-2.5 min-h-[70px] p-4 rounded-2xl bg-slate-950/70 border border-slate-800">
+                                    ${playersArr.length === 0 ? `<span class="text-xs text-slate-400">Κανένας παίκτης ακόμα... Μπορείς να ξεκινήσεις μόλις μπουν!</span>` : playersArr.map(p => `
+                                        <span class="px-4 py-2 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-200 font-bold text-sm">
+                                            🎮 ${escapeHtml(p.name)}
+                                        </span>
+                                    `).join("")}
+                                </div>
+                                <button onclick="arenaHostStartQuestion(0)" class="btn-luminous px-8 py-4 text-base">
+                                    🚀 Έναρξη 1ης Ερώτησης (${sess.questions.length} ερωτήσεις)
+                                </button>
+                            </div>
+                        ` : ""}
+
+                        ${(sess.status === "QUESTION" || sess.status === "REVEAL") && qObj ? `
+                            <div class="glass-panel p-6 sm:p-8 space-y-6">
+                                <div class="flex items-center justify-between text-xs font-bold text-slate-400">
+                                    <span>ΕΡΩΤΗΣΗ ${sess.currentQuestionIndex + 1} ΑΠΟ ${sess.questions.length}</span>
+                                    <span>Απάντησαν: <strong class="text-sky-300">${answeredCount} / ${playersArr.length}</strong></span>
+                                </div>
+                                <h3 class="text-xl sm:text-3xl font-black text-white text-center leading-snug py-3">
+                                    ${escapeHtml(qObj.q)}
+                                </h3>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    ${qObj.options.map((opt, idx) => {
+                                        const th = tileThemes[idx];
+                                        const isCorrect = idx === qObj.correctIndex;
+                                        const dim = sess.status === "REVEAL" && !isCorrect ? "opacity-35 scale-[0.98]" : "";
+                                        const ring = sess.status === "REVEAL" && isCorrect ? "ring-4 ring-white shadow-2xl" : "";
+                                        return `
+                                            <div class="p-5 rounded-2xl bg-gradient-to-r ${th.bg} border ${th.border} font-bold text-base sm:text-lg flex items-center justify-between gap-3 transition-all ${dim} ${ring}">
+                                                <div class="flex items-center gap-3">
+                                                    <span class="text-xl opacity-90">${th.shape}</span>
+                                                    <span>${escapeHtml(opt)}</span>
+                                                </div>
+                                                ${sess.status === "REVEAL" && isCorrect ? `<span class="text-2xl">✅</span>` : ""}
+                                            </div>
+                                        `;
+                                    }).join("")}
+                                </div>
+
+                                <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+                                    ${sess.status === "QUESTION" ? `
+                                        <button onclick="arenaHostRevealAnswer()" class="btn-luminous px-7 py-3.5">👁️ Εμφάνιση Σωστής Απάντησης</button>
+                                    ` : `
+                                        <button onclick="arenaHostStartQuestion(${sess.currentQuestionIndex + 1})" class="btn-luminous px-7 py-3.5">
+                                            ${sess.currentQuestionIndex + 1 < sess.questions.length ? "Επόμενη Ερώτηση →" : "🏆 Προβολή Βάθρου Νικητών"}
+                                        </button>
+                                    `}
+                                </div>
+                            </div>
+                        ` : ""}
+
+                        ${sess.status === "PODIUM" ? `
+                            <div class="glass-panel p-6 sm:p-10 text-center space-y-6 border-2 border-amber-400/50">
+                                <div class="text-xs font-extrabold text-amber-300 uppercase tracking-widest">🏆 ΤΕΛΙΚΗ ΚΑΤΑΤΑΞΗ — KONSTUDY LIVE ARENA</div>
+                                <h3 class="text-3xl font-black text-white">Βάθρο Νικητών</h3>
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-3xl mx-auto pt-2">
+                                    ${[1, 0, 2].map(rankIdx => {
+                                        const plr = playersArr[rankIdx];
+                                        const medals = ["🥇 1η Θέση", "🥈 2η Θέση", "🥉 3η Θέση"];
+                                        const heights = ["sm:py-8 border-amber-400 bg-amber-500/15", "sm:py-6 border-slate-400/50 bg-slate-800/70", "sm:py-5 border-amber-700/60 bg-orange-950/30"];
+                                        if (!plr) return `<div class="p-4 rounded-2xl border border-slate-800 bg-slate-900/50 text-slate-500 text-xs flex items-center justify-center">—</div>`;
+                                        return `
+                                            <div class="p-5 rounded-2xl border-2 ${heights[rankIdx]} flex flex-col items-center justify-center gap-1.5">
+                                                <div class="text-xs font-extrabold uppercase text-amber-300">${medals[rankIdx]}</div>
+                                                <div class="text-xl font-black text-white">${escapeHtml(plr.name)}</div>
+                                                <div class="text-sm font-mono font-bold text-sky-300">${plr.score} πόντοι</div>
+                                            </div>
+                                        `;
+                                    }).join("")}
+                                </div>
+                                <button onclick="arenaHostCloseRoom()" class="btn-luminous">Νέο Παιχνίδι</button>
+                            </div>
+                        ` : ""}
+                    </div>
+                `;
+            }
+
+            // Προβολή Παίκτη / Μαθητή από Κινητό (PLAYER)
+            if (state.arenaRole === "PLAYER") {
+                const me = sess.players?.[state.arenaPlayerId];
+                const qObj = sess.questions?.[sess.currentQuestionIndex];
+                const myRank = playersArr.findIndex(p => p.id === state.arenaPlayerId) + 1;
+
+                return `
+                    <div class="max-w-lg mx-auto glass-panel p-6 space-y-5">
+                        <div class="flex items-center justify-between border-b border-white/10 pb-3">
+                            <div>
+                                <div class="text-xs font-bold text-sky-300">🎮 ${escapeHtml(state.arenaPlayerName)}</div>
+                                <div class="text-[11px] text-slate-400">PIN: ${escapeHtml(sess.pin || state.arenaJoinedPin)}</div>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-sm font-black text-amber-300 font-mono">${me?.score || 0} πόντοι</div>
+                                ${myRank > 0 ? `<div class="text-[11px] text-slate-400">Θέση #${myRank}</div>` : ""}
+                            </div>
+                        </div>
+
+                        ${sess.status === "IDLE" || sess.pin !== state.arenaJoinedPin ? `
+                            <div class="text-center py-6 space-y-3">
+                                <div class="text-3xl">🏁</div>
+                                <h3 class="text-lg font-bold text-white">Το παιχνίδι ολοκληρώθηκε</h3>
+                                <button onclick="state.arenaRole='SELECT'; render();" class="btn-luminous">Επιστροφή</button>
+                            </div>
+                        ` : sess.status === "LOBBY" ? `
+                            <div class="text-center py-8 space-y-3">
+                                <div class="text-4xl animate-bounce">⚡</div>
+                                <h3 class="text-xl font-black text-white">Είσαι μέσα!</h3>
+                                <p class="text-xs text-slate-300">Δες το όνομά σου στην οθόνη της τάξης. Περίμενε να ξεκινήσει η 1η ερώτηση...</p>
+                            </div>
+                        ` : sess.status === "QUESTION" && qObj ? `
+                            <div class="space-y-4">
+                                <div class="text-xs font-bold text-center text-slate-300">Ερώτηση ${sess.currentQuestionIndex + 1}/${sess.questions.length}: ${escapeHtml(qObj.q)}</div>
+                                ${me?.lastAnswerIndex !== null && me?.lastAnswerIndex !== undefined ? `
+                                    <div class="p-6 rounded-2xl bg-sky-500/15 border border-sky-400/40 text-center space-y-2">
+                                        <div class="text-3xl">⏳</div>
+                                        <div class="font-bold text-white">Η απάντησή σου καταχωρήθηκε!</div>
+                                        <div class="text-xs text-slate-300">Αναμονή αποτελεσμάτων στην οθόνη...</div>
+                                    </div>
+                                ` : `
+                                    <div class="grid grid-cols-1 gap-3">
+                                        ${qObj.options.map((opt, idx) => {
+                                            const th = tileThemes[idx];
+                                            return `
+                                                <button onclick="arenaPlayerSubmitAnswer(${idx})"
+                                                        class="p-4 rounded-2xl bg-gradient-to-r ${th.bg} border ${th.border} font-extrabold text-left text-base flex items-center gap-3 shadow-lg active:scale-95 transition cursor-pointer">
+                                                    <span class="text-xl">${th.shape}</span>
+                                                    <span>${escapeHtml(opt)}</span>
+                                                </button>
+                                            `;
+                                        }).join("")}
+                                    </div>
+                                `}
+                            </div>
+                        ` : sess.status === "REVEAL" ? `
+                            <div class="p-6 rounded-2xl text-center space-y-2 ${me?.lastPointsEarned > 0 ? "bg-emerald-500/20 border border-emerald-400/50" : "bg-rose-500/20 border border-rose-400/50"}">
+                                <div class="text-4xl">${me?.lastPointsEarned > 0 ? "🎉" : "💡"}</div>
+                                <h3 class="text-xl font-black text-white">${me?.lastPointsEarned > 0 ? "Σωστή Απάντηση!" : "Λάθος ή Χωρίς Απάντηση"}</h3>
+                                <div class="text-sm font-bold text-amber-300">+${me?.lastPointsEarned || 0} πόντοι</div>
+                            </div>
+                        ` : `
+                            <div class="text-center py-6 space-y-3">
+                                <div class="text-4xl">🏆</div>
+                                <h3 class="text-2xl font-black text-white">Τελική Θέση: #${myRank}</h3>
+                                <div class="text-lg font-mono font-bold text-amber-300">${me?.score || 0} πόντοι</div>
+                                <button onclick="state.arenaRole='SELECT'; render();" class="btn-luminous">Έξοδος</button>
+                            </div>
+                        `}
+                    </div>
+                `;
+            }
+
+            // Αρχική επιλογή ρόλου στο KonStudy Live Arena
+            return `
+                <div class="space-y-6">
+                    <div class="glass-panel p-6 sm:p-8">
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-xs font-bold mb-3">
+                            🏆 KONSTUDY LIVE ARENA — ΔΙΑΔΡΑΣΤΙΚΟ ΚΟΥΙΖ ΤΑΞΗΣ (ΧΩΡΙΣ ΚΩΔΙΚΟ)
+                        </div>
+                        <h2 class="text-2xl sm:text-3xl font-black text-white mb-2">Ζωντανός Διαγωνισμός Γνώσεων (τύπου Kahoot)</h2>
+                        <p class="text-slate-300 text-sm max-w-3xl">
+                            Άνοιξε ένα ζωντανό δωμάτιο στον προτζέκτορα της τάξης με 4-ψήφιο PIN ή φτιάξε ελεύθερα το δικό σου κουίζ. Οι μαθητές μπαίνουν αμέσως από το κινητό τους χωρίς εγγραφή.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Είσοδος Μαθητή με PIN -->
+                        <div class="glass-panel p-6 space-y-4 border-sky-400/35">
+                            <div class="text-xs font-extrabold text-sky-300 uppercase">📱 ΓΙΑ ΜΑΘΗΤΕΣ — ΕΙΣΟΔΟΣ ΜΕ PIN</div>
+                            <h3 class="text-xl font-black text-white">Μπες σε Ζωντανό Παιχνίδι</h3>
+                            ${sess.status !== "IDLE" && sess.pin ? `
+                                <div class="p-3 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-xs text-emerald-200 flex items-center justify-between">
+                                    <span>🟢 Υπάρχει ενεργό δωμάτιο στην τάξη!</span>
+                                    <button onclick="document.getElementById('arenaJoinPinInp').value='${escapeHtml(sess.pin)}'" class="underline font-bold">Συμπλήρωση PIN (${escapeHtml(sess.pin)})</button>
+                                </div>
+                            ` : ""}
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 mb-1">PIN Δωματίου (4 ψηφία)</label>
+                                <input id="arenaJoinPinInp" type="text" maxlength="4" placeholder="π.χ. 4829" class="nexus-input text-center font-mono text-xl tracking-widest">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 mb-1">Το Ψευδώνυμό σου</label>
+                                <input id="arenaJoinNickInp" type="text" placeholder="π.χ. Αλέξανδρος Γ1" class="nexus-input">
+                            </div>
+                            <button onclick="arenaPlayerJoin()" class="btn-luminous w-full py-3.5">🎮 Είσοδος στο Παιχνίδι</button>
+                        </div>
+
+                        <!-- Άνοιγμα Δωματίου / Δημιουργία Κουίζ -->
+                        <div class="glass-panel p-6 space-y-4 border-amber-400/35">
+                            <div class="text-xs font-extrabold text-amber-300 uppercase">🖥️ ΓΙΑ ΠΑΡΟΥΣΙΑΣΗ ΣΤΗΝ ΤΑΞΗ</div>
+                            <h3 class="text-xl font-black text-white">Άνοιξε Δωμάτιο Κουίζ</h3>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-400 mb-1">Επίλεξε Έτοιμο ή Δικό σου Κουίζ</label>
+                                <select onchange="state.arenaSelectedQuizId = this.value" class="nexus-input">
+                                    ${allQuizzes.map(q => `
+                                        <option value="${q.id}" ${q.id === state.arenaSelectedQuizId ? "selected" : ""}>
+                                            ${escapeHtml(q.title)} (${q.questions.length} ερωτήσεις)
+                                        </option>
+                                    `).join("")}
+                                </select>
+                            </div>
+                            <div class="flex flex-wrap gap-3 pt-1">
+                                <button onclick="arenaHostCreateRoom()" class="btn-luminous flex-1 py-3.5">🚀 Άνοιγμα Δωματίου &amp; Λήψη PIN</button>
+                                <button onclick="state.arenaRole='BUILDER'; render();" class="btn-secondary">✨ Φτιάξε Δικό σου Κουίζ</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderExamModeView() {
+            const total = Math.max(1, state.examTotalSec);
+            const rem = Math.max(0, state.examRemainingSec);
+            const progress = rem / total;
+            const radius = 112;
+            const circumference = 2 * Math.PI * radius;
+            const dashOffset = circumference * (1 - progress);
+
+            const isCritical = rem <= 5 * 60 && rem > 0;
+            const isWarning = rem <= 15 * 60 && rem > 5 * 60;
+            const ringColor = rem === 0 ? "#f43f5e" : (isCritical ? "#f43f5e" : (isWarning ? "#fbbf24" : "#38bdf8"));
+            const statusText = rem === 0 ? "ΛΗΞΗ ΧΡΟΝΟΥ ΕΞΕΤΑΣΗΣ" : (isCritical ? "ΤΕΛΕΥΤΑΙΑ 5 ΛΕΠΤΑ" : (isWarning ? "ΤΕΛΕΥΤΑΙΑ 15 ΛΕΠΤΑ" : (state.examRunning ? "ΕΞΕΤΑΣΗ ΣΕ ΕΞΕΛΙΞΗ" : "ΕΤΟΙΜΟ ΠΡΟΣ ΕΝΑΡΞΗ")));
+            const nowClock = new Date().toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit" });
+
+            return `
+                <div class="space-y-6">
+                    <div class="glass-panel p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <div class="text-xs font-extrabold text-sky-300 uppercase">⏱️ ΚΕΝΤΡΟ ΠΡΟΣΟΜΟΙΩΣΗΣ ΕΞΕΤΑΣΕΩΝ (PROCTOR HUD)</div>
+                            <h2 class="text-2xl font-black text-white mt-0.5">Οθόνη Εξέτασης &amp; Χρονομέτρησης Τάξης</h2>
+                        </div>
+                        <button onclick="toggleExamFullscreen()" class="btn-luminous">🖥️ Πλήρης Οθόνη Προτζέκτορα</button>
+                    </div>
+
+                    <div id="examFullscreenStage" class="glass-panel p-6 sm:p-10 space-y-6 border-2" style="border-color: ${ringColor}55;">
+                        <div class="w-full max-w-4xl flex flex-col sm:flex-row items-center justify-between gap-3 border-b border-white/10 pb-4">
+                            <input type="text" value="${escapeHtml(state.examTitle)}"
+                                   oninput="state.examTitle = this.value"
+                                   class="nexus-input !bg-transparent !border-transparent hover:!border-slate-700 font-black text-lg sm:text-2xl text-white text-center sm:text-left">
+                            <div class="px-4 py-2 rounded-xl bg-slate-900/90 border border-slate-700 text-xs font-mono text-slate-300 shrink-0">
+                                🕒 Τρέχουσα Ώρα: <strong class="text-white text-sm">${escapeHtml(nowClock)}</strong>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col lg:flex-row items-center justify-center gap-8 lg:gap-14 py-2">
+                            <div class="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center ${isCritical && state.examRunning ? "exam-ring-critical" : ""}">
+                                <svg class="w-full h-full -rotate-90" viewBox="0 0 260 260">
+                                    <circle cx="130" cy="130" r="${radius}" stroke="rgba(148,163,184,0.16)" stroke-width="14" fill="none"></circle>
+                                    <circle cx="130" cy="130" r="${radius}" stroke="${ringColor}" stroke-width="14" fill="none"
+                                            stroke-linecap="round"
+                                            stroke-dasharray="${circumference}"
+                                            stroke-dashoffset="${dashOffset}"
+                                            style="transition: stroke-dashoffset 0.6s linear, stroke 0.4s ease;"></circle>
+                                </svg>
+                                <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+                                    <span class="text-[11px] font-extrabold tracking-widest uppercase mb-1" style="color:${ringColor};">${statusText}</span>
+                                    <div id="examClockDigits" class="text-4xl sm:text-5xl font-mono font-black text-white tracking-tight">
+                                        ${formatSecondsHHMMSS(rem)}
+                                    </div>
+                                    <span class="text-xs text-slate-400 mt-1.5">Διάρκεια: ${Math.round(total / 60)} λεπτά</span>
+                                </div>
+                            </div>
+
+                            <div class="max-w-sm space-y-3 text-xs sm:text-sm text-slate-300 bg-slate-950/75 p-5 rounded-2xl border border-slate-800">
+                                <div class="font-extrabold text-white uppercase tracking-wider text-xs">📋 Οδηγίες Εξέτασης Τάξης</div>
+                                <div class="flex items-start gap-2"><span class="text-sky-400">•</span><span>Γράψτε καθαρά τα στοιχεία σας στην κόλλα αναφοράς.</span></div>
+                                <div class="flex items-start gap-2"><span class="text-sky-400">•</span><span>Τα κινητά τηλέφωνα παραμένουν απενεργοποιημένα.</span></div>
+                                <div class="flex items-start gap-2"><span class="text-amber-400">•</span><span>Αυτόματη ηχητική ειδοποίηση στα τελευταία <strong>15'</strong> και <strong>5'</strong>.</span></div>
+                                <div class="flex items-start gap-2"><span class="text-rose-400">•</span><span>Με τη λήξη του χρόνου σταματάμε αμέσως τη γραφή.</span></div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-center gap-3">
+                            <button onclick="toggleExamRunning()" class="btn-luminous px-8 py-3.5 text-base">
+                                ${state.examRunning ? "⏸️ Παύση Χρόνου" : "▶️ Έναρξη / Συνέχιση"}
+                            </button>
+                            <button onclick="resetExamTimer()" class="btn-secondary">🔄 Επαναφορά</button>
+                            <button onclick="SoundFX.examBell('start')" class="btn-secondary">🔔 Δοκιμή Κουδουνιού</button>
+                        </div>
+                    </div>
+
+                    <div class="glass-panel p-6 space-y-4">
+                        <div class="text-xs font-extrabold text-slate-400 uppercase">Γρήγορες Προεπιλογές Λυκείου</div>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <button onclick="setExamPreset(45, 'Ωριαίο Διαγώνισμα Λυκείου (45 λεπτά)')" class="btn-secondary text-xs">⏱️ 45' Διαγώνισμα</button>
+                            <button onclick="setExamPreset(120, 'Προαγωγικές Εξετάσεις Λυκείου (2 Ώρες)')" class="btn-secondary text-xs">⏱️ 2 Ώρες (120')</button>
+                            <button onclick="setExamPreset(180, 'Προσομοίωση Πανελλαδικών Εξετάσεων (3 Ώρες)')" class="btn-secondary text-xs">🎓 3 Ώρες Πανελλαδικές (180')</button>
+                            <div class="flex items-center gap-2 ml-auto">
+                                <input id="examCustomMinInp" type="number" min="1" max="360" placeholder="Λεπτά..." class="nexus-input !w-28 !py-2 text-xs">
+                                <button onclick="applyCustomExamMinutes()" class="btn-secondary text-xs">Ορισμός</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderSpinWheelView() {
+            const items = parseWheelItems();
+            const palette = ["#0ea5e9", "#8b5cf6", "#f59e0b", "#10b981", "#f43f5e", "#6366f1", "#14b8a6", "#ec4899"];
+            const cx = 200, cy = 200, r = 185;
+            const count = Math.max(1, items.length);
+            const sliceDeg = 360 / count;
+
+            function polarToCartesian(angleDeg, radius) {
+                const rad = ((angleDeg - 90) * Math.PI) / 180;
+                return {
+                    x: cx + radius * Math.cos(rad),
+                    y: cy + radius * Math.sin(rad)
+                };
+            }
+
+            const slicesSvg = items.length === 0
+                ? `<circle cx="${cx}" cy="${cy}" r="${r}" fill="#1e293b" stroke="#38bdf8" stroke-width="3"></circle>`
+                : items.map((label, i) => {
+                    const startAngle = i * sliceDeg;
+                    const endAngle = (i + 1) * sliceDeg;
+                    const midAngle = startAngle + sliceDeg / 2;
+                    const p1 = polarToCartesian(startAngle, r);
+                    const p2 = polarToCartesian(endAngle, r);
+                    const largeArc = sliceDeg > 180 ? 1 : 0;
+                    const d = items.length === 1
+                        ? `M ${cx - r}, ${cy} a ${r},${r} 0 1,0 ${r * 2},0 a ${r},${r} 0 1,0 -${r * 2},0`
+                        : `M ${cx} ${cy} L ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)} Z`;
+                    const textPos = polarToCartesian(midAngle, r * 0.63);
+                    const textRot = midAngle - 90;
+                    const shortText = label.length > 16 ? label.slice(0, 15) + "…" : label;
+
+                    return `
+                        <path d="${d}" fill="${palette[i % palette.length]}" stroke="#060913" stroke-width="2"></path>
+                        <text x="${textPos.x.toFixed(1)}" y="${textPos.y.toFixed(1)}"
+                              fill="#ffffff" font-size="${count > 12 ? 10 : 12.5}" font-weight="800"
+                              text-anchor="middle" dominant-baseline="middle"
+                              transform="rotate(${textRot.toFixed(1)} ${textPos.x.toFixed(1)} ${textPos.y.toFixed(1)})"
+                              style="text-shadow: 0 1px 3px rgba(0,0,0,0.8);">
+                            ${escapeHtml(shortText)}
+                        </text>
+                    `;
+                }).join("");
+
+            const confettiHtml = state.wheelShowConfetti
+                ? Array.from({ length: 26 }).map((_, idx) => {
+                    const left = (idx * 3.8) % 98;
+                    const color = palette[idx % palette.length];
+                    const delay = (idx % 7) * 0.08;
+                    return `<div class="confetti-piece" style="left:${left}%; background:${color}; animation-delay:${delay}s;"></div>`;
+                }).join("")
+                : "";
+
+            return `
+                <div class="space-y-6">
+                    <div class="glass-panel p-6 sm:p-8">
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-xs font-bold mb-3">
+                            🎡 ΨΗΦΙΑΚΟΣ ΤΡΟΧΟΣ ΤΥΧΗΣ ΤΑΞΗΣ — ΕΛΕΥΘΕΡΗ ΧΡΗΣΗ
+                        </div>
+                        <h2 class="text-2xl sm:text-3xl font-black text-white mb-2">Γράψε ό,τι θέλεις &amp; Γύρισε τον Τροχό</h2>
+                        <p class="text-slate-300 text-sm">
+                            Πληκτρολόγησε ονόματα μαθητών, ομάδες εργασίας, θέματα εξέτασης ή αριθμούς (ένα ανά γραμμή ή χωρισμένα με κόμμα) και πάτα περιστροφή.
+                        </p>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                        <!-- Οπτικός Τροχός -->
+                        <div class="lg:col-span-7 glass-panel p-6 flex flex-col items-center justify-center relative overflow-hidden">
+                            ${confettiHtml}
+
+                            <div class="relative w-full max-w-[390px] aspect-square flex items-center justify-center">
+                                <!-- Δείκτης Κορυφής -->
+                                <div class="absolute -top-2 z-20 drop-shadow-xl">
+                                    <svg width="38" height="42" viewBox="0 0 38 42">
+                                        <polygon points="19,40 3,4 35,4" fill="#fbbf24" stroke="#060913" stroke-width="3"/>
+                                    </svg>
+                                </div>
+
+                                <svg viewBox="0 0 400 400" class="w-full h-full drop-shadow-2xl">
+                                    <circle cx="200" cy="200" r="193" fill="none" stroke="rgba(251,191,36,0.45)" stroke-width="4"></circle>
+                                    <g id="wheelRotorGroup" transform="rotate(${state.wheelRotationDeg} 200 200)">
+                                        ${slicesSvg}
+                                    </g>
+                                    <circle cx="200" cy="200" r="28" fill="#060913" stroke="#fbbf24" stroke-width="4"></circle>
+                                    <text x="200" y="201" fill="#fbbf24" font-size="11" font-weight="900" text-anchor="middle" dominant-baseline="middle">SPIN</text>
+                                </svg>
+                            </div>
+
+                            <div class="mt-5 flex flex-wrap items-center justify-center gap-3">
+                                <button onclick="spinClassroomWheel()" class="btn-luminous px-8 py-4 text-base" ${state.wheelSpinning ? "disabled" : ""}>
+                                    ${state.wheelSpinning ? "🎡 Περιστρέφεται..." : "🎲 Γύρισε τον Τροχό!"}
+                                </button>
+                            </div>
+
+                            ${state.wheelWinner ? `
+                                <div class="mt-5 w-full p-5 rounded-2xl bg-gradient-to-r from-amber-500/20 via-sky-500/20 to-emerald-500/20 border-2 border-amber-400/60 text-center space-y-3">
+                                    <div class="text-xs font-extrabold text-amber-300 uppercase tracking-widest">🎉 ΕΠΙΛΕΧΘΗΚΕ</div>
+                                    <div class="text-2xl sm:text-3xl font-black text-white">${escapeHtml(state.wheelWinner)}</div>
+                                    <button onclick="removeWheelWinnerAndContinue()" class="btn-secondary text-xs">
+                                        ✂️ Αφαίρεση από τη λίστα &amp; Επόμενος Γύρος
+                                    </button>
+                                </div>
+                            ` : ""}
+                        </div>
+
+                        <!-- Λίστα Επιλογών -->
+                        <div class="lg:col-span-5 glass-panel p-6 space-y-4">
+                            <div class="flex items-center justify-between">
+                                <label class="text-sm font-extrabold text-white">Επιλογές Τροχού (${items.length})</label>
+                                <button onclick="state.wheelRawText=''; state.wheelWinner=''; render();" class="btn-danger text-xs">Καθαρισμός</button>
+                            </div>
+                            <textarea rows="11"
+                                      oninput="state.wheelRawText = this.value; state.wheelWinner = '';"
+                                      placeholder="Γράψε εδώ ονόματα, ομάδες ή θέματα (ένα ανά γραμμή)..."
+                                      class="nexus-input font-medium leading-relaxed">${escapeHtml(state.wheelRawText)}</textarea>
+                            <div class="flex flex-wrap gap-2">
+                                <button onclick="state.wheelRawText='Ομάδα Α\\nΟμάδα Β\\nΟμάδα Γ\\nΟμάδα Δ'; state.wheelWinner=''; render();" class="btn-secondary text-xs">Ομάδες Α-Δ</button>
+                                <button onclick="state.wheelRawText='Θέμα 1\\nΘέμα 2\\nΘέμα 3\\nΘέμα 4\\nΘέμα 5\\nΘέμα 6'; state.wheelWinner=''; render();" class="btn-secondary text-xs">Θέματα 1-6</button>
+                                <button onclick="render();" class="btn-secondary text-xs">✔ Ενημέρωση Τροχού</button>
                             </div>
                         </div>
                     </div>
@@ -2874,10 +3961,10 @@
                                 <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${cb.cls}">${escapeHtml(cb.text)}</span>
                             </div>
                             <p class="text-xs text-slate-300">
-                                Επικολλήστε το URL της Realtime Database (π.χ. <code class="px-1.5 py-0.5 rounded bg-slate-900 text-emerald-300">https://project-id-default-rtdb.europe-west1.firebasedatabase.app</code>) για αυτόματο ζωντανό συγχρονισμό σε όλες τις συσκευές.
+                                Επικολλήστε το URL της Realtime Database (π.χ. <code class="px-1.5 py-0.5 rounded bg-slate-900 text-emerald-300">https://konstudy-77050-default-rtdb.firebaseio.com</code>) για αυτόματο ζωντανό συγχρονισμό σε όλες τις συσκευές.
                             </p>
                             <div class="flex flex-col sm:flex-row gap-2.5">
-                                <input id="admFirebaseInp" type="url" value="${escapeHtml(store.adminConfig.firebaseDbUrl)}" placeholder="https://your-project-default-rtdb.firebaseio.com" class="nexus-input flex-1">
+                                <input id="admFirebaseInp" type="url" value="${escapeHtml(store.adminConfig.firebaseDbUrl)}" placeholder="https://konstudy-77050-default-rtdb.firebaseio.com" class="nexus-input flex-1">
                                 <button type="button" onclick="testAndSyncFirebaseNow()" class="btn-secondary shrink-0">🧪 Έλεγχος Σύνδεσης &amp; Άμεσος Συγχρονισμός</button>
                             </div>
                             <div id="firebaseSyncTestStatus">
@@ -3029,6 +4116,9 @@
             switch (state.activeTool) {
                 case "dashboard": return renderDashboardView();
                 case "diofantos": return renderDiofantosView();
+                case "liveArena": return renderLiveArenaView();
+                case "examMode": return renderExamModeView();
+                case "spinWheel": return renderSpinWheelView();
                 case "simulators": return renderSimulatorsView();
                 case "historyMaps": return renderHistoryMapsView();
                 case "sciCalc": return renderSciCalcView();
@@ -3073,6 +4163,10 @@
                             </div>
 
                             <div class="flex items-center gap-2.5">
+                                <button onclick="state.soundEnabled = !state.soundEnabled; render();" title="Ήχος Εργαλείων" class="btn-secondary !px-3 !py-1.5 text-xs">
+                                    ${state.soundEnabled ? "🔊 Ήχος" : "🔇 Σίγαση"}
+                                </button>
+
                                 ${isCloudConnected ? `
                                     <span title="Live Cloud Sync" class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl ${state.cloudSyncStatus === "ERROR" ? "bg-rose-500/15 border border-rose-400/40 text-rose-200" : "bg-emerald-500/15 border border-emerald-400/35 text-emerald-200"} text-[11px] font-bold">
                                         ${state.cloudSyncStatus === "ERROR" ? "🔴 Cloud Error" : "🟢 Live Sync"}
@@ -3159,57 +4253,89 @@
                                    class="font-bold text-slate-200 hover:text-sky-300 transition underline decoration-sky-400/50 underline-offset-4">
                                     ${escapeHtml(store.adminConfig.adminName)}
                                 </a>
-                                <span class="dk-seal" title="Δ.Κ.">Δ.Κ.</span>
+                                <span class="dk-seal" title="ΔΚ • Κωνσταντίνος Δραμουντάνης">ΔΚ</span>
                             </div>
                         </div>
                     </footer>
 
-                    ${renderLegalModal()}
                     ${renderCookieBanner()}
+                    ${renderLegalModal()}
                 </div>
             `;
         }
 
         // =========================================================================
-        // 10. ΑΡΧΙΚΟΠΟΙΗΣΗ, LIVE CLOUD SYNC LOOP & ΠΑΡΑΚΟΛΟΥΘΗΣΗ ΑΔΡΑΝΕΙΑΣ
+        // 10. ΧΡΟΝΟΔΙΑΚΟΠΤΗΣ ΠΡΟΣΟΜΟΙΩΣΗΣ ΕΞΕΤΑΣΕΩΝ, ΑΔΡΑΝΕΙΑ & LIVE CLOUD SYNC
         // =========================================================================
-        window.addEventListener("DOMContentLoaded", () => {
-            loadLocalCache();
-            restoreSessionState();
-            render();
-            pullFromFirebaseCloud(true);
-
-            setInterval(() => {
-                if (normalizeFirebaseDbUrl(store.adminConfig?.firebaseDbUrl || "")) {
-                    pullFromFirebaseCloud(false);
+        setInterval(() => {
+            if (state.examRunning && state.examRemainingSec > 0) {
+                state.examRemainingSec -= 1;
+                if (state.examRemainingSec === 15 * 60 && !state.examWarned15) {
+                    state.examWarned15 = true;
+                    SoundFX.examBell("warn");
+                    showToast("⏰ Ενημέρωση Εξέτασης: Απομένουν 15 λεπτά!", "warning");
                 }
-            }, LIVE_SYNC_INTERVAL_MS);
-
-            document.addEventListener("visibilitychange", () => {
-                if (document.visibilityState === "visible" && normalizeFirebaseDbUrl(store.adminConfig?.firebaseDbUrl || "")) {
-                    pullFromFirebaseCloud(true);
+                if (state.examRemainingSec === 5 * 60 && !state.examWarned5) {
+                    state.examWarned5 = true;
+                    SoundFX.examBell("warn");
+                    showToast("🚨 Προσοχή: Απομένουν 5 λεπτά!", "error");
                 }
-            });
-
-            window.addEventListener("focus", () => {
-                if (normalizeFirebaseDbUrl(store.adminConfig?.firebaseDbUrl || "")) {
-                    pullFromFirebaseCloud(false);
+                if (state.examRemainingSec <= 0) {
+                    state.examRemainingSec = 0;
+                    state.examRunning = false;
+                    SoundFX.examBell("end");
+                    showToast("🔔 Λήξη χρόνου εξέτασης!", "error");
                 }
-            });
-
-            ["click", "keydown", "mousemove", "touchstart"].forEach(evt => {
-                window.addEventListener(evt, () => {
-                    state.lastActivityAt = Date.now();
-                }, { passive: true });
-            });
-
-            setInterval(() => {
-                if (isTeacherOrAdmin() && Date.now() - state.lastActivityAt > INACTIVITY_LIMIT_MS) {
-                    logoutAll();
-                    showToast("Αυτόματη αποσύνδεση λόγω 30 λεπτών αδράνειας για λόγους ασφαλείας.", "warning");
+                if (state.activeTool === "examMode") {
+                    render();
                 }
-            }, 30000);
+            }
+        }, 1000);
+
+        ["click", "keydown", "mousemove", "touchstart"].forEach(evt => {
+            window.addEventListener(evt, () => {
+                state.lastActivityAt = Date.now();
+            }, { passive: true });
         });
+
+        setInterval(() => {
+            if (isTeacherOrAdmin() && Date.now() - state.lastActivityAt > INACTIVITY_LIMIT_MS) {
+                logoutAll();
+                showToast("Η συνεδρία έληξε αυτόματα λόγω 30 λεπτών αδράνειας.", "warning");
+            }
+        }, 30000);
+
+        window.addEventListener("storage", (e) => {
+            if (e.key === STORAGE_KEY) {
+                loadLocalCache();
+                render();
+            }
+        });
+
+        setInterval(() => {
+            if (normalizeFirebaseDbUrl(store.adminConfig?.firebaseDbUrl || "")) {
+                pullFromFirebaseCloud(false);
+            }
+        }, LIVE_SYNC_INTERVAL_MS);
+
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden && normalizeFirebaseDbUrl(store.adminConfig?.firebaseDbUrl || "")) {
+                pullFromFirebaseCloud(true);
+            }
+        });
+
+        window.addEventListener("focus", () => {
+            if (normalizeFirebaseDbUrl(store.adminConfig?.firebaseDbUrl || "")) {
+                pullFromFirebaseCloud(false);
+            }
+        });
+
+        loadLocalCache();
+        restoreSessionState();
+        render();
+        if (normalizeFirebaseDbUrl(store.adminConfig?.firebaseDbUrl || "")) {
+            pullFromFirebaseCloud(true);
+        }
     </script>
 </body>
 </html>
