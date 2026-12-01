@@ -1,27 +1,27 @@
-     <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="el">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KonStudy Nexus — Ψηφιακή Πύλη Λυκείου &amp; Εκπαιδευτικών</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%23818cf8'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%230b1120'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='Georgia,serif' font-weight='bold' font-size='34' fill='url(%23g)'%3EK%3C/text%3E%3C/svg%3E">
+    <title>KonStudy Nexus — Πύλη Λυκείου &amp; Ψηφιακών Βιβλίων Διόφαντος</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%2338bdf8'/%3E%3Cstop offset='100%25' stop-color='%23fbbf24'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='%23070b14'/%3E%3Ctext x='50%25' y='56%25' dominant-baseline='middle' text-anchor='middle' font-family='Inter,Arial,sans-serif' font-weight='900' font-size='36' fill='url(%23g)'%3EK%3C/text%3E%3C/svg%3E">
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:wght@700;800&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@1,700&display=swap');
 
         :root {
             --bg-canvas: #060913;
-            --bg-panel: rgba(14, 21, 38, 0.88);
-            --bg-card: rgba(20, 29, 52, 0.80);
+            --bg-panel: rgba(13, 20, 38, 0.78);
+            --bg-card: rgba(18, 28, 52, 0.74);
             --border-subtle: rgba(148, 163, 184, 0.16);
-            --border-strong: rgba(56, 189, 248, 0.38);
+            --border-glow: rgba(56, 189, 248, 0.42);
             --text-primary: #f8fafc;
             --text-secondary: #94a3b8;
             --accent-sky: #38bdf8;
-            --accent-indigo: #818cf8;
             --accent-amber: #fbbf24;
-            --accent-emerald: #34d399;
+            --accent-emerald: #10b981;
+            --accent-rose: #f43f5e;
         }
 
         * {
@@ -41,129 +41,150 @@
 
         body {
             background-image:
-                radial-gradient(ellipse 80% 50% at 50% -15%, rgba(56, 189, 248, 0.15), transparent 65%),
-                radial-gradient(ellipse 60% 45% at 92% 12%, rgba(129, 140, 248, 0.12), transparent 60%),
-                radial-gradient(ellipse 50% 40% at 8% 85%, rgba(251, 191, 36, 0.06), transparent 60%);
+                radial-gradient(ellipse 80% 50% at 12% -5%, rgba(14, 165, 233, 0.24), transparent 60%),
+                radial-gradient(ellipse 70% 45% at 92% 4%, rgba(245, 158, 11, 0.18), transparent 58%),
+                radial-gradient(ellipse 65% 50% at 50% 105%, rgba(99, 102, 241, 0.20), transparent 62%),
+                linear-gradient(rgba(148, 163, 184, 0.035) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(148, 163, 184, 0.035) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 100% 100%, 42px 42px, 42px 42px;
             background-attachment: fixed;
         }
 
-        .font-editorial {
-            font-family: 'Playfair Display', Georgia, serif;
-        }
-
-        /* =========================================================================
-           INTRO VIDEO OVERLAY (ΧΩΡΙΣ ΠΑΡΑΛΕΙΨΗ — 1 ΦΟΡΑ ΑΝΑ ΣΥΣΚΕΥΗ)
-           ========================================================================= */
-        #introVideoOverlay {
+        /* Εισαγωγικό Βίντεο (1 φορά ανά συσκευή, χωρίς κουμπί παράλειψης) */
+        #introVideoGate {
             position: fixed;
             inset: 0;
             z-index: 9999;
-            background: #000000;
+            background: #03050a;
             display: flex;
             align-items: center;
             justify-content: center;
+            overflow: hidden;
             transition: opacity 0.75s ease, visibility 0.75s ease;
         }
 
-        #introVideoOverlay.hidden-overlay {
+        #introVideoGate.gate-closing {
             opacity: 0;
             visibility: hidden;
             pointer-events: none;
         }
 
-        #introVideoElement {
+        #introVideoPlayer {
+            position: absolute;
+            inset: 0;
             width: 100%;
             height: 100%;
-            object-fit: cover;
+            object-fit: contain;
             background: #000000;
         }
 
-        #introStartScreen {
-            position: fixed;
+        #introVideoStartMask {
+            position: absolute;
             inset: 0;
-            z-index: 10000;
-            background: radial-gradient(circle at center, #0f172a 0%, #060913 78%);
+            z-index: 10;
+            background:
+                radial-gradient(circle at 50% 45%, rgba(56, 189, 248, 0.14), transparent 58%),
+                #040711;
             display: flex;
+            flex-direction: column;
             align-items: center;
             justify-content: center;
-            padding: 20px;
+            gap: 20px;
+            padding: 24px;
+            text-align: center;
+            transition: opacity 0.55s ease, visibility 0.55s ease;
         }
 
-        #introStartScreen.hidden {
-            display: none;
+        #introVideoStartMask.hidden {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
         }
 
-        .intro-start-btn {
-            padding: 18px 46px;
-            border-radius: 16px;
-            font-family: 'Inter', sans-serif;
-            font-size: 1rem;
-            font-weight: 800;
-            letter-spacing: 0.22em;
-            text-indent: 0.22em;
-            text-transform: uppercase;
-            color: #060913;
-            background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
-            border: 1px solid rgba(255, 255, 255, 0.28);
-            box-shadow: 0 18px 42px -10px rgba(56, 189, 248, 0.55);
-            cursor: pointer;
-            transition: transform 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease;
+        @keyframes pageFadeScaleIn {
+            0% {
+                opacity: 0;
+                transform: translateY(14px) scale(0.99);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
         }
 
-        .intro-start-btn:hover {
-            transform: translateY(-2px) scale(1.02);
-            filter: brightness(1.07);
-            box-shadow: 0 24px 50px -10px rgba(56, 189, 248, 0.7);
+        @keyframes shineSweep {
+            0% { transform: translateX(-120%) skewX(-20deg); }
+            100% { transform: translateX(260%) skewX(-20deg); }
         }
 
-        /* =========================================================================
-           GLASSMORPHIC COMPONENTS
-           ========================================================================= */
+        .app-entrance {
+            animation: pageFadeScaleIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
         .glass-panel {
             background: var(--bg-panel);
-            backdrop-filter: blur(18px);
-            -webkit-backdrop-filter: blur(18px);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
             border: 1px solid var(--border-subtle);
-            border-radius: 18px;
-            box-shadow: 0 18px 44px -16px rgba(0, 0, 0, 0.65);
+            border-top-color: rgba(255, 255, 255, 0.14);
+            border-radius: 22px;
+            box-shadow: 0 22px 50px -12px rgba(2, 6, 23, 0.72);
         }
 
         .glass-card {
             background: var(--bg-card);
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-            border: 1px solid var(--border-subtle);
-            border-radius: 16px;
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            border-top-color: rgba(255, 255, 255, 0.12);
+            border-radius: 18px;
             transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
         }
 
         .glass-card:hover {
             transform: translateY(-2px);
-            border-color: rgba(56, 189, 248, 0.45);
-            box-shadow: 0 16px 36px -14px rgba(56, 189, 248, 0.22);
+            border-color: var(--border-glow);
+            box-shadow: 0 16px 36px -10px rgba(14, 165, 233, 0.22);
         }
 
-        .btn-primary {
+        .btn-luminous {
+            position: relative;
+            overflow: hidden;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             gap: 8px;
-            padding: 10px 18px;
-            border-radius: 12px;
+            padding: 11px 20px;
+            border-radius: 13px;
             font-weight: 700;
-            font-size: 0.875rem;
-            color: #060913;
-            background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            box-shadow: 0 10px 24px -8px rgba(56, 189, 248, 0.5);
-            transition: all 0.2s ease;
+            font-size: 0.9rem;
+            color: #040914;
+            background: linear-gradient(135deg, #38bdf8 0%, #818cf8 52%, #fbbf24 100%);
+            box-shadow: 0 10px 26px -6px rgba(56, 189, 248, 0.48);
+            transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
             cursor: pointer;
+            border: none;
         }
 
-        .btn-primary:hover {
-            filter: brightness(1.08);
+        .btn-luminous::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 40%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+            transform: translateX(-150%) skewX(-20deg);
+        }
+
+        .btn-luminous:hover::after {
+            animation: shineSweep 0.75s ease;
+        }
+
+        .btn-luminous:hover {
             transform: translateY(-1px);
-            box-shadow: 0 14px 28px -8px rgba(56, 189, 248, 0.65);
+            filter: brightness(1.06);
+            box-shadow: 0 14px 32px -6px rgba(56, 189, 248, 0.62);
         }
 
         .btn-secondary {
@@ -171,19 +192,19 @@
             align-items: center;
             justify-content: center;
             gap: 8px;
-            padding: 9px 15px;
+            padding: 10px 16px;
             border-radius: 12px;
             font-weight: 600;
-            font-size: 0.84rem;
+            font-size: 0.875rem;
             color: #e2e8f0;
             background: rgba(30, 41, 59, 0.72);
             border: 1px solid rgba(148, 163, 184, 0.22);
-            transition: all 0.2s ease;
+            transition: all 0.18s ease;
             cursor: pointer;
         }
 
         .btn-secondary:hover {
-            background: rgba(51, 65, 85, 0.88);
+            background: rgba(51, 65, 85, 0.85);
             border-color: rgba(56, 189, 248, 0.45);
             color: #ffffff;
         }
@@ -193,37 +214,37 @@
             align-items: center;
             justify-content: center;
             gap: 6px;
-            padding: 8px 13px;
-            border-radius: 10px;
+            padding: 8px 14px;
+            border-radius: 11px;
             font-weight: 600;
-            font-size: 0.8rem;
-            color: #fecaca;
-            background: rgba(239, 68, 68, 0.16);
-            border: 1px solid rgba(239, 68, 68, 0.35);
+            font-size: 0.82rem;
+            color: #fecdd3;
+            background: rgba(225, 29, 72, 0.18);
+            border: 1px solid rgba(244, 63, 94, 0.42);
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: all 0.18s ease;
         }
 
         .btn-danger:hover {
-            background: rgba(239, 68, 68, 0.28);
-            color: #ffffff;
+            background: rgba(225, 29, 72, 0.34);
+            color: #fff;
         }
 
         .nexus-input {
             width: 100%;
-            padding: 10px 14px;
+            padding: 11px 14px;
             border-radius: 12px;
-            background: rgba(9, 14, 28, 0.9);
+            background: rgba(9, 14, 28, 0.85);
             border: 1px solid rgba(148, 163, 184, 0.24);
             color: #f8fafc;
-            font-size: 0.9rem;
+            font-size: 0.92rem;
             outline: none;
             transition: border-color 0.2s ease, box-shadow 0.2s ease;
         }
 
         .nexus-input:focus {
             border-color: #38bdf8;
-            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
         }
 
         .nav-item {
@@ -233,8 +254,8 @@
             justify-content: space-between;
             gap: 10px;
             padding: 10px 13px;
-            border-radius: 12px;
-            font-size: 0.86rem;
+            border-radius: 13px;
+            font-size: 0.88rem;
             font-weight: 600;
             color: #cbd5e1;
             background: transparent;
@@ -247,47 +268,51 @@
         .nav-item:hover {
             background: rgba(30, 41, 59, 0.65);
             color: #ffffff;
+            border-color: rgba(148, 163, 184, 0.18);
         }
 
         .nav-item.active {
-            background: linear-gradient(135deg, rgba(56, 189, 248, 0.18) 0%, rgba(129, 140, 248, 0.16) 100%);
-            border-color: rgba(56, 189, 248, 0.42);
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.20), rgba(251, 191, 36, 0.14));
+            border-color: rgba(56, 189, 248, 0.48);
             color: #ffffff;
-            box-shadow: 0 8px 20px -10px rgba(56, 189, 248, 0.45);
+            box-shadow: 0 8px 20px -6px rgba(14, 165, 233, 0.32);
         }
 
         .grade-card {
             position: relative;
             overflow: hidden;
-            border-radius: 18px;
-            padding: 20px;
+            border-radius: 20px;
+            padding: 22px;
             cursor: pointer;
-            transition: all 0.25s ease;
+            transition: all 0.24s cubic-bezier(0.22, 1, 0.36, 1);
             border: 1px solid rgba(148, 163, 184, 0.22);
         }
 
         .grade-card:hover {
-            transform: translateY(-3px);
+            transform: translateY(-4px);
         }
 
         .grade-card.selected {
             border-width: 2px;
-            box-shadow: 0 18px 40px -14px rgba(56, 189, 248, 0.35);
+            transform: translateY(-3px);
         }
 
         .dk-seal {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            padding: 4px 10px;
+            width: 34px;
+            height: 34px;
             border-radius: 10px;
-            background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(129, 140, 248, 0.18));
-            border: 1px solid rgba(56, 189, 248, 0.45);
+            background: linear-gradient(135deg, rgba(56, 189, 248, 0.18), rgba(251, 191, 36, 0.22));
+            border: 1px solid rgba(251, 191, 36, 0.45);
             font-family: 'Playfair Display', Georgia, serif;
-            font-weight: 800;
-            font-size: 0.85rem;
-            color: #7dd3fc;
-            letter-spacing: 0.06em;
+            font-style: italic;
+            font-weight: 700;
+            font-size: 0.92rem;
+            color: #fbbf24;
+            letter-spacing: -0.03em;
+            box-shadow: 0 4px 14px rgba(251, 191, 36, 0.18);
         }
 
         ::-webkit-scrollbar {
@@ -298,176 +323,157 @@
             background: rgba(6, 9, 19, 0.6);
         }
         ::-webkit-scrollbar-thumb {
-            background: rgba(148, 163, 184, 0.28);
+            background: rgba(71, 85, 105, 0.55);
             border-radius: 999px;
         }
         ::-webkit-scrollbar-thumb:hover {
-            background: rgba(56, 189, 248, 0.5);
+            background: rgba(56, 189, 248, 0.65);
         }
     </style>
 </head>
 <body>
-    <!-- =========================================================================
-         ΟΘΟΝΗ ΒΙΝΤΕΟ ΕΙΣΑΓΩΓΗΣ (ΧΩΡΙΣ ΠΑΡΑΛΕΙΨΗ — 1 ΦΟΡΑ ΑΝΑ ΣΥΣΚΕΥΗ)
-         ========================================================================= -->
-    <div id="introVideoOverlay" class="hidden-overlay" aria-hidden="true">
-        <div id="introStartScreen">
-            <button id="introStartButton" type="button" class="intro-start-btn">ΕΚΚΙΝΗΣΗ</button>
+    <!-- Εισαγωγικό Βίντεο (1 φορά ανά συσκευή, χωρίς παράλειψη) -->
+    <div id="introVideoGate">
+        <div id="introVideoStartMask">
+            <div class="w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-400 via-indigo-500 to-amber-400 flex items-center justify-center text-slate-950 font-black text-3xl shadow-2xl shadow-sky-500/30">
+                K
+            </div>
+            <div class="space-y-1.5">
+                <div class="text-xs font-extrabold tracking-[0.35em] uppercase text-sky-400">KONSTUDY NEXUS</div>
+                <h2 class="text-xl sm:text-2xl font-black text-white">Ψηφιακή Πύλη Γενικού Λυκείου</h2>
+            </div>
+            <button id="introVideoLaunchBtn" type="button" class="btn-luminous px-9 py-4 text-base tracking-widest uppercase">
+                ▶ ΕΚΚΙΝΗΣΗ
+            </button>
         </div>
-        <video id="introVideoElement" playsinline webkit-playsinline preload="auto" disablePictureInPicture></video>
+        <video id="introVideoPlayer" playsinline preload="auto"></video>
     </div>
 
-    <!-- =========================================================================
-         ΚΥΡΙΑ ΕΦΑΡΜΟΓΗ KONSTUDY NEXUS
-         ========================================================================= -->
     <div id="appRoot"></div>
     <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm pointer-events-none"></div>
 
     <script>
         // =========================================================================
-        // 0. ΕΛΕΓΧΟΣ ΑΝΑΠΑΡΑΓΩΓΗΣ ΒΙΝΤΕΟ ΕΙΣΑΓΩΓΗΣ (1 ΦΟΡΑ ΑΝΑ ΣΥΣΚΕΥΗ)
+        // 0. ΕΓΓΥΗΜΕΝΗ ΑΝΑΠΑΡΑΓΩΓΗ ΒΙΝΤΕΟ 1 ΦΟΡΑ ΑΝΑ ΣΥΣΚΕΥΗ (ΧΩΡΙΣ ΠΑΡΑΛΕΙΨΗ)
         // =========================================================================
-        const INTRO_DEVICE_WATCHED_KEY = "konstudy_nexus_intro_watched_device_v1";
+        const INTRO_WATCHED_DEVICE_KEY = "konstudy_nexus_intro_watched_device_v1";
+        const INTRO_VIDEO_FILENAME = "τελος το ψαξιμο.mp4";
 
-        function isIntroWatchedOnDevice() {
-            let fromLocalStorage = false;
-            let fromCookie = false;
+        function hasDeviceWatchedIntro() {
             try {
-                fromLocalStorage = localStorage.getItem(INTRO_DEVICE_WATCHED_KEY) === "1";
+                if (localStorage.getItem(INTRO_WATCHED_DEVICE_KEY) === "1") return true;
             } catch (_) {}
             try {
-                fromCookie = document.cookie
-                    .split(";")
-                    .map(c => c.trim())
-                    .some(c => c.startsWith(`${INTRO_DEVICE_WATCHED_KEY}=1`));
+                if (document.cookie.split(";").some(c => c.trim().startsWith(INTRO_WATCHED_DEVICE_KEY + "=1"))) {
+                    return true;
+                }
             } catch (_) {}
-            return fromLocalStorage || fromCookie;
+            return false;
         }
 
-        function setIntroWatchedOnDevice() {
+        function markDeviceIntroWatched() {
             try {
-                localStorage.setItem(INTRO_DEVICE_WATCHED_KEY, "1");
+                localStorage.setItem(INTRO_WATCHED_DEVICE_KEY, "1");
             } catch (_) {}
             try {
-                document.cookie = `${INTRO_DEVICE_WATCHED_KEY}=1; max-age=315360000; path=/; SameSite=Lax`;
+                const maxAge = 60 * 60 * 24 * 365 * 10;
+                document.cookie = `${INTRO_WATCHED_DEVICE_KEY}=1; path=/; max-age=${maxAge}; SameSite=Lax`;
             } catch (_) {}
         }
 
-        (function setupOncePerDeviceIntroVideo() {
-            const overlay = document.getElementById("introVideoOverlay");
-            const startScreen = document.getElementById("introStartScreen");
-            const startBtn = document.getElementById("introStartButton");
-            const video = document.getElementById("introVideoElement");
+        (function initOncePerDeviceVideoIntro() {
+            const gate = document.getElementById("introVideoGate");
+            const startMask = document.getElementById("introVideoStartMask");
+            const launchBtn = document.getElementById("introVideoLaunchBtn");
+            const video = document.getElementById("introVideoPlayer");
 
-            if (!overlay || !video) return;
+            if (!gate || !video || !launchBtn) return;
 
-            // Αν η συσκευή έχει ήδη παρακολουθήσει το βίντεο, αφαιρείται άμεσα η επικάλυψη
-            if (isIntroWatchedOnDevice()) {
-                overlay.remove();
+            if (hasDeviceWatchedIntro()) {
+                gate.remove();
                 return;
             }
 
-            // Πηγή: "τελος το ψαξιμο.mp4" (URL-encoded + raw fallback + intro.mp4 fallback)
-            const encodedSource = document.createElement("source");
-            encodedSource.src = encodeURIComponent("τελος το ψαξιμο.mp4");
-            encodedSource.type = "video/mp4";
+            let isClosed = false;
+            let sourceStage = 0;
+            const candidateSources = [
+                encodeURI(INTRO_VIDEO_FILENAME),
+                INTRO_VIDEO_FILENAME,
+                "intro.mp4"
+            ];
 
-            const rawSource = document.createElement("source");
-            rawSource.src = "τελος το ψαξιμο.mp4";
-            rawSource.type = "video/mp4";
-
-            const fallbackSource = document.createElement("source");
-            fallbackSource.src = "intro.mp4";
-            fallbackSource.type = "video/mp4";
-
-            video.appendChild(encodedSource);
-            video.appendChild(rawSource);
-            video.appendChild(fallbackSource);
-            video.load();
-
-            overlay.classList.remove("hidden-overlay");
-            overlay.setAttribute("aria-hidden", "false");
-
-            let deviceMarked = false;
-            let overlayClosed = false;
-
-            function closeIntroOverlay(markAsCompleted) {
-                if (overlayClosed) return;
-                overlayClosed = true;
-                if (markAsCompleted && !deviceMarked) {
-                    deviceMarked = true;
-                    setIntroWatchedOnDevice();
-                }
-                try {
-                    video.pause();
-                } catch (_) {}
-                overlay.classList.add("hidden-overlay");
+            function finishAndEnterSite() {
+                if (isClosed) return;
+                isClosed = true;
+                markDeviceIntroWatched();
+                try { video.pause(); } catch (_) {}
+                gate.classList.add("gate-closing");
                 setTimeout(() => {
-                    overlay.remove();
+                    if (gate && gate.parentNode) gate.remove();
                 }, 800);
             }
 
-            // Καταγράφουμε τη συσκευή ως «παρακολούθησε» μόλις φτάσει >= 90% ή ολοκληρωθεί ('ended')
-            video.addEventListener("timeupdate", () => {
-                if (!deviceMarked && Number.isFinite(video.duration) && video.duration > 0) {
-                    if (video.currentTime / video.duration >= 0.90) {
-                        deviceMarked = true;
-                        setIntroWatchedOnDevice();
-                    }
+            video.src = candidateSources[0];
+
+            video.addEventListener("error", () => {
+                sourceStage += 1;
+                if (sourceStage < candidateSources.length) {
+                    video.src = candidateSources[sourceStage];
+                    video.load();
+                } else {
+                    finishAndEnterSite();
                 }
             });
 
-            video.addEventListener("ended", () => {
-                closeIntroOverlay(true);
+            video.addEventListener("timeupdate", () => {
+                if (video.duration && Number.isFinite(video.duration) && video.currentTime >= video.duration * 0.92) {
+                    markDeviceIntroWatched();
+                }
             });
 
-            fallbackSource.addEventListener("error", () => {
-                closeIntroOverlay(false);
-            });
+            video.addEventListener("ended", finishAndEnterSite);
 
-            if (startBtn) {
-                startBtn.addEventListener("click", () => {
-                    if (startScreen) startScreen.classList.add("hidden");
+            launchBtn.addEventListener("click", async () => {
+                if (startMask) startMask.classList.add("hidden");
+                try {
                     video.muted = false;
-                    video.volume = 1.0;
-                    const playPromise = video.play();
-                    if (playPromise && typeof playPromise.catch === "function") {
-                        playPromise.catch(() => {
-                            video.muted = true;
-                            video.play().catch(() => {
-                                closeIntroOverlay(false);
-                            });
-                        });
+                    await video.play();
+                } catch (_) {
+                    try {
+                        video.muted = true;
+                        await video.play();
+                    } catch (__) {
+                        finishAndEnterSite();
                     }
-                });
-            }
+                }
+            });
         })();
 
         // =========================================================================
         // 1. ΒΑΣΙΚΕΣ ΡΥΘΜΙΣΕΙΣ, ΑΣΦΑΛΕΙΑ & ΚΑΤΑΣΤΑΣΗ ΕΦΑΡΜΟΓΗΣ (KONSTUDY NEXUS)
         // =========================================================================
         const STORAGE_KEY = "konstudy_nexus_production_store_v1";
+        const FIREBASE_URL_BACKUP_KEY = "konstudy_nexus_firebase_url_backup_v1";
         const SESSION_KEY = "konstudy_nexus_session_v1";
         const CONSENT_KEY = "konstudy_nexus_gdpr_consent_v1";
         const INACTIVITY_LIMIT_MS = 30 * 60 * 1000;
         const MAX_LOGIN_ATTEMPTS = 5;
         const LOCKOUT_DURATION_MS = 5 * 60 * 1000;
+        const LIVE_SYNC_INTERVAL_MS = 12000;
 
-        // Προεπιλεγμένος κωδικός Διαχειριστή (SHA-256 hash για "123456789")
-        const LEGACY_DEFAULT_ADMIN_HASH = "e606e38b0d8c19b24cf0ee3808183162ea7cd63ff7912dbb22b5e803286b4446";
+        // SHA-256 hash για τον κωδικό Διαχειριστή "123456789"
         const DEFAULT_ADMIN_HASH = "15e2b0d3c33891ebb0f1ef609ec419420c20e320ce94c65fbc8c3312448eb225";
 
-        // Επίσημες τάξεις Γενικού Λυκείου & Εμπλουτισμένα HTML Βιβλία ΙΤΥΕ «Διόφαντος»
         const LYKEIO_GRADES = [
             {
                 id: "A_LYKEIOU",
                 title: "Α' Γενικού Λυκείου",
                 shortTitle: "Α' Λυκείου",
                 code: "K10",
-                badge: "Γενική Παιδεία",
+                badge: "ΓΕΝΙΚΗ ΠΑΙΔΕΙΑ",
                 accent: "#38bdf8",
-                gradient: "linear-gradient(135deg, rgba(56, 189, 248, 0.22) 0%, rgba(15, 23, 42, 0.92) 100%)",
-                borderColor: "rgba(56, 189, 248, 0.5)",
+                gradient: "linear-gradient(145deg, rgba(14, 165, 233, 0.22) 0%, rgba(15, 23, 42, 0.92) 100%)",
+                borderColor: "rgba(56, 189, 248, 0.55)",
                 description: "Όλα τα επίσημα εμπλουτισμένα ψηφιακά βιβλία μαθητή της Α' Γενικού Λυκείου από το ΙΤΥΕ Διόφαντος.",
                 diofantosHtmlUrl: "https://ebooks.edu.gr/ebooks/v2/classcourseshtml.jsp?classcode=K10",
                 diofantosMainUrl: "https://ebooks.edu.gr/ebooks/v2/class-main.jsp?classcode=K10",
@@ -479,10 +485,10 @@
                 title: "Β' Γενικού Λυκείου",
                 shortTitle: "Β' Λυκείου",
                 code: "K11",
-                badge: "Γενική Παιδεία & Ομάδες Προσανατολισμού",
-                accent: "#818cf8",
-                gradient: "linear-gradient(135deg, rgba(129, 140, 248, 0.22) 0%, rgba(15, 23, 42, 0.92) 100%)",
-                borderColor: "rgba(129, 140, 248, 0.5)",
+                badge: "ΓΕΝΙΚΗ ΠΑΙΔΕΙΑ & ΠΡΟΣΑΝΑΤΟΛΙΣΜΟΙ",
+                accent: "#a855f7",
+                gradient: "linear-gradient(145deg, rgba(168, 85, 247, 0.22) 0%, rgba(15, 23, 42, 0.92) 100%)",
+                borderColor: "rgba(168, 85, 247, 0.55)",
                 description: "Εμπλουτισμένα HTML βιβλία Γενικής Παιδείας, Ανθρωπιστικών Σπουδών και Θετικών Σπουδών Β' Λυκείου.",
                 diofantosHtmlUrl: "https://ebooks.edu.gr/ebooks/v2/classcourseshtml.jsp?classcode=K11",
                 diofantosMainUrl: "https://ebooks.edu.gr/ebooks/v2/class-main.jsp?classcode=K11",
@@ -494,10 +500,10 @@
                 title: "Γ' Γενικού Λυκείου",
                 shortTitle: "Γ' Λυκείου — Πανελλαδικές",
                 code: "K12",
-                badge: "Πανελλαδικές Εξετάσεις",
+                badge: "ΠΑΝΕΛΛΑΔΙΚΕΣ ΕΞΕΤΑΣΕΙΣ",
                 accent: "#fbbf24",
-                gradient: "linear-gradient(135deg, rgba(251, 191, 36, 0.22) 0%, rgba(15, 23, 42, 0.92) 100%)",
-                borderColor: "rgba(251, 191, 36, 0.55)",
+                gradient: "linear-gradient(145deg, rgba(245, 158, 11, 0.24) 0%, rgba(15, 23, 42, 0.92) 100%)",
+                borderColor: "rgba(251, 191, 36, 0.62)",
                 description: "Πλήρης πρόσβαση στα εμπλουτισμένα ψηφιακά βιβλία Πανελλαδικών Εξετάσεων όλων των Ομάδων Προσανατολισμού.",
                 diofantosHtmlUrl: "https://ebooks.edu.gr/ebooks/v2/classcourseshtml.jsp?classcode=K12",
                 diofantosMainUrl: "https://ebooks.edu.gr/ebooks/v2/class-main.jsp?classcode=K12",
@@ -506,7 +512,6 @@
             }
         ];
 
-        // Μενού Εργαλείων — Διαχωρισμός Ανοιχτών Εργαλείων (χωρίς κωδικό) & Εργαλείων Εκπαιδευτικών
         const TOOLS = [
             { id: "dashboard", label: "Αρχική — Πύλη Λυκείου", group: "ΑΝΟΙΧΤΗ ΠΡΟΣΒΑΣΗ (ΧΩΡΙΣ ΚΩΔΙΚΟ)", icon: "⌂", access: "PUBLIC" },
             { id: "diofantos", label: "Εμπλουτισμένα Βιβλία Διόφαντος", group: "ΑΝΟΙΧΤΗ ΠΡΟΣΒΑΣΗ (ΧΩΡΙΣ ΚΩΔΙΚΟ)", icon: "📚", access: "PUBLIC" },
@@ -514,14 +519,14 @@
             { id: "historyMaps", label: "Ιστορικοί Χάρτες & Χρονογραμμή", group: "ΑΝΟΙΧΤΗ ΠΡΟΣΒΑΣΗ (ΧΩΡΙΣ ΚΩΔΙΚΟ)", icon: "🗺️", access: "PUBLIC" },
             { id: "sciCalc", label: "Επιστημονικό Κομπιουτεράκι & SI", group: "ΑΝΟΙΧΤΗ ΠΡΟΣΒΑΣΗ (ΧΩΡΙΣ ΚΩΔΙΚΟ)", icon: "🧮", access: "PUBLIC" },
             { id: "examCalendar", label: "Ημερολόγιο Διαγωνισμάτων", group: "ΑΝΟΙΧΤΗ ΠΡΟΣΒΑΣΗ (ΧΩΡΙΣ ΚΩΔΙΚΟ)", icon: "📅", access: "PUBLIC" },
-            { id: "teacherAuth", label: "Είσοδος / Εγγραφή Εκπαιδευτικών", group: "ΠΕΡΙΟΧΗ ΕΚΠΑΙΔΕΥΤΙΚΩΝ & AI", icon: "🔐", access: "PUBLIC" },
-            { id: "examGenerator", label: "AI Δημιουργός Διαγωνισμάτων", group: "ΠΕΡΙΟΧΗ ΕΚΠΑΙΔΕΥΤΙΚΩΝ & AI", icon: "📝", access: "TEACHER" },
-            { id: "lessonPlanner", label: "AI Σενάρια Διδασκαλίας 45'", group: "ΠΕΡΙΟΧΗ ΕΚΠΑΙΔΕΥΤΙΚΩΝ & AI", icon: "🎯", access: "TEACHER" },
-            { id: "essayGrader", label: "AI Διορθωτής Εκθέσεων", group: "ΠΕΡΙΟΧΗ ΕΚΠΑΙΔΕΥΤΙΚΩΝ & AI", icon: "✍️", access: "TEACHER" },
-            { id: "lounge", label: "Αίθουσα Εκπαιδευτικών (Chat)", group: "ΠΕΡΙΟΧΗ ΕΚΠΑΙΔΕΥΤΙΚΩΝ & AI", icon: "🏛️", access: "TEACHER" },
-            { id: "repository", label: "Αποθετήριο Εκπαιδευτικού Υλικού", group: "ΠΕΡΙΟΧΗ ΕΚΠΑΙΔΕΥΤΙΚΩΝ & AI", icon: "🗂️", access: "TEACHER" },
-            { id: "support", label: "Υποστήριξη & Επικοινωνία", group: "ΥΠΟΣΤΗΡΙΞΗ & ΔΙΑΧΕΙΡΙΣΗ", icon: "📩", access: "PUBLIC" },
-            { id: "superAdmin", label: "Κέντρο Διαχειριστή", group: "ΥΠΟΣΤΗΡΙΞΗ & ΔΙΑΧΕΙΡΙΣΗ", icon: "🛡️", access: "ADMIN" }
+            { id: "teacherAuth", label: "Είσοδος / Εγγραφή (2FA)", group: "ΕΚΠΑΙΔΕΥΤΙΚΟΙ & AI SUITE", icon: "🔐", access: "PUBLIC" },
+            { id: "examGenerator", label: "AI Δημιουργός Διαγωνισμάτων", group: "ΕΚΠΑΙΔΕΥΤΙΚΟΙ & AI SUITE", icon: "📝", access: "TEACHER" },
+            { id: "lessonPlanner", label: "AI Σενάρια Διδασκαλίας 45'", group: "ΕΚΠΑΙΔΕΥΤΙΚΟΙ & AI SUITE", icon: "🎯", access: "TEACHER" },
+            { id: "essayGrader", label: "AI Διορθωτής Εκθέσεων", group: "ΕΚΠΑΙΔΕΥΤΙΚΟΙ & AI SUITE", icon: "✍️", access: "TEACHER" },
+            { id: "lounge", label: "Αίθουσα Εκπαιδευτικών (Chat)", group: "ΕΚΠΑΙΔΕΥΤΙΚΟΙ & AI SUITE", icon: "🏛️", access: "TEACHER" },
+            { id: "repository", label: "Αποθετήριο Εκπαιδευτικού Υλικού", group: "ΕΚΠΑΙΔΕΥΤΙΚΟΙ & AI SUITE", icon: "🗂️", access: "TEACHER" },
+            { id: "support", label: "Υποστήριξη & Επικοινωνία", group: "ΔΙΟΙΚΗΣΗ & ΥΠΟΣΤΗΡΙΞΗ", icon: "📩", access: "PUBLIC" },
+            { id: "superAdmin", label: "Κέντρο Διαχειριστή", group: "ΔΙΟΙΚΗΣΗ & ΥΠΟΣΤΗΡΙΞΗ", icon: "🛡️", access: "ADMIN" }
         ];
 
         const HISTORY_TIMELINE = [
@@ -565,6 +570,7 @@
 
         function createDefaultStore() {
             return {
+                _updatedAt: 0,
                 adminConfig: {
                     adminName: "Κωνσταντίνος Δραμουντάνης",
                     adminEmail: "dramoukon@gmail.com",
@@ -643,7 +649,7 @@
                         id: "log_init",
                         time: new Date().toISOString(),
                         actor: "SYSTEM",
-                        action: "Αρχικοποίηση KonStudy Nexus Security Engine (SHA-256 + 2FA + GDPR)"
+                        action: "Αρχικοποίηση KonStudy Nexus Production Security Engine (SHA-256 + 2FA + Live Cloud Sync)"
                     }
                 ]
             };
@@ -673,7 +679,10 @@
             aiLoading: false,
             legalModalType: null,
             cookieConsentAccepted: false,
-            adminEditTeacherId: null
+            adminEditTeacherId: null,
+            cloudSyncStatus: "OFFLINE",
+            lastCloudSyncTime: null,
+            cloudSyncError: ""
         };
 
         // =========================================================================
@@ -723,6 +732,14 @@
             return String(Math.floor(100000 + Math.random() * 900000));
         }
 
+        function normalizeFirebaseDbUrl(rawUrl) {
+            let u = String(rawUrl || "").trim();
+            if (!u) return "";
+            u = u.replace(/\/konstudy_nexus_state\.json.*$/i, "");
+            u = u.replace(/\/+$/, "");
+            return u;
+        }
+
         function addAuditLog(actor, action) {
             if (!Array.isArray(store.auditLogs)) store.auditLogs = [];
             store.auditLogs.unshift({
@@ -734,9 +751,52 @@
             if (store.auditLogs.length > 80) store.auditLogs = store.auditLogs.slice(0, 80);
         }
 
+        function mergeRemoteStore(incoming) {
+            const def = createDefaultStore();
+            const localDbUrl = normalizeFirebaseDbUrl(store.adminConfig?.firebaseDbUrl || "");
+            const incomingDbUrl = normalizeFirebaseDbUrl(incoming?.adminConfig?.firebaseDbUrl || "");
+            const effectiveDbUrl = incomingDbUrl || localDbUrl;
+
+            store = {
+                ...def,
+                ...incoming,
+                _updatedAt: Number(incoming?._updatedAt || Date.now()),
+                adminConfig: {
+                    ...def.adminConfig,
+                    ...(incoming?.adminConfig || {}),
+                    firebaseDbUrl: effectiveDbUrl
+                },
+                emailConfig: { ...def.emailConfig, ...(incoming?.emailConfig || {}) },
+                bannerConfig: { ...def.bannerConfig, ...(incoming?.bannerConfig || {}) },
+                teachers: Array.isArray(incoming?.teachers) ? incoming.teachers : def.teachers,
+                examEvents: Array.isArray(incoming?.examEvents) ? incoming.examEvents : def.examEvents,
+                loungeMessages: Array.isArray(incoming?.loungeMessages) ? incoming.loungeMessages : def.loungeMessages,
+                repositoryItems: Array.isArray(incoming?.repositoryItems) ? incoming.repositoryItems : def.repositoryItems,
+                supportTickets: Array.isArray(incoming?.supportTickets) ? incoming.supportTickets : def.supportTickets,
+                auditLogs: Array.isArray(incoming?.auditLogs) ? incoming.auditLogs : def.auditLogs
+            };
+
+            if (state.authenticatedTeacher) {
+                const updatedTeacher = store.teachers.find(
+                    t => t.id === state.authenticatedTeacher.id && t.status === "APPROVED"
+                );
+                if (updatedTeacher) {
+                    state.authenticatedTeacher = updatedTeacher;
+                }
+            }
+        }
+
         function persistStore() {
+            store._updatedAt = Date.now();
+            const cleanDbUrl = normalizeFirebaseDbUrl(store.adminConfig?.firebaseDbUrl || "");
+            store.adminConfig.firebaseDbUrl = cleanDbUrl;
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+                if (cleanDbUrl) {
+                    localStorage.setItem(FIREBASE_URL_BACKUP_KEY, cleanDbUrl);
+                } else {
+                    localStorage.removeItem(FIREBASE_URL_BACKUP_KEY);
+                }
             } catch (_) {}
             syncToFirebaseCloud();
         }
@@ -744,26 +804,17 @@
         function loadLocalCache() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
+                const backupUrl = normalizeFirebaseDbUrl(localStorage.getItem(FIREBASE_URL_BACKUP_KEY) || "");
                 if (raw) {
                     const parsed = JSON.parse(raw);
-                    const def = createDefaultStore();
-                    store = {
-                        ...def,
-                        ...parsed,
-                        adminConfig: { ...def.adminConfig, ...(parsed.adminConfig || {}) },
-                        emailConfig: { ...def.emailConfig, ...(parsed.emailConfig || {}) },
-                        bannerConfig: { ...def.bannerConfig, ...(parsed.bannerConfig || {}) },
-                        teachers: Array.isArray(parsed.teachers) ? parsed.teachers : def.teachers,
-                        examEvents: Array.isArray(parsed.examEvents) ? parsed.examEvents : def.examEvents,
-                        loungeMessages: Array.isArray(parsed.loungeMessages) ? parsed.loungeMessages : def.loungeMessages,
-                        repositoryItems: Array.isArray(parsed.repositoryItems) ? parsed.repositoryItems : def.repositoryItems,
-                        supportTickets: Array.isArray(parsed.supportTickets) ? parsed.supportTickets : def.supportTickets,
-                        auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : def.auditLogs
-                    };
-                    if (!store.adminConfig.adminPasswordHash || store.adminConfig.adminPasswordHash === LEGACY_DEFAULT_ADMIN_HASH) {
-                        store.adminConfig.adminPasswordHash = DEFAULT_ADMIN_HASH;
-                        localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+                    mergeRemoteStore(parsed);
+                    store.adminConfig.adminPasswordHash = DEFAULT_ADMIN_HASH;
+                    if (!store.adminConfig.firebaseDbUrl && backupUrl) {
+                        store.adminConfig.firebaseDbUrl = backupUrl;
                     }
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+                } else if (backupUrl) {
+                    store.adminConfig.firebaseDbUrl = backupUrl;
                 }
                 state.cookieConsentAccepted = localStorage.getItem(CONSENT_KEY) === "accepted";
             } catch (_) {}
@@ -797,38 +848,133 @@
             } catch (_) {}
         }
 
+        let isSyncInFlight = false;
+
         async function syncToFirebaseCloud() {
-            const dbUrl = (store.adminConfig?.firebaseDbUrl || "").trim().replace(/\/+$/, "");
-            if (!dbUrl || !dbUrl.startsWith("https://")) return;
+            const dbUrl = normalizeFirebaseDbUrl(store.adminConfig?.firebaseDbUrl || "");
+            if (!dbUrl || !dbUrl.startsWith("https://")) {
+                state.cloudSyncStatus = "OFFLINE";
+                return { ok: false, error: "Δεν έχει οριστεί έγκυρο HTTPS Firebase Realtime Database URL." };
+            }
+            state.cloudSyncStatus = "SYNCING";
             try {
-                await fetch(`${dbUrl}/konstudy_nexus_state.json`, {
+                const res = await fetch(`${dbUrl}/konstudy_nexus_state.json`, {
                     method: "PUT",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(store)
                 });
-            } catch (_) {}
+                if (!res.ok) {
+                    const errTxt = await res.text().catch(() => "");
+                    state.cloudSyncStatus = "ERROR";
+                    state.cloudSyncError = `HTTP ${res.status}${errTxt ? ": " + errTxt : ""}`;
+                    return { ok: false, error: state.cloudSyncError };
+                }
+                state.cloudSyncStatus = "LIVE";
+                state.cloudSyncError = "";
+                state.lastCloudSyncTime = new Date().toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+                return { ok: true };
+            } catch (err) {
+                state.cloudSyncStatus = "ERROR";
+                state.cloudSyncError = err?.message || "Σφάλμα δικτύου κατά τη σύνδεση με το Firebase.";
+                return { ok: false, error: state.cloudSyncError };
+            }
         }
 
-        async function pullFromFirebaseCloud() {
-            const dbUrl = (store.adminConfig?.firebaseDbUrl || "").trim().replace(/\/+$/, "");
-            if (!dbUrl || !dbUrl.startsWith("https://")) return;
+        async function pullFromFirebaseCloud(forceRender = false) {
+            const dbUrl = normalizeFirebaseDbUrl(store.adminConfig?.firebaseDbUrl || "");
+            if (!dbUrl || !dbUrl.startsWith("https://")) {
+                state.cloudSyncStatus = "OFFLINE";
+                return { ok: false, error: "Δεν έχει οριστεί έγκυρο HTTPS Firebase Realtime Database URL." };
+            }
+            if (isSyncInFlight) return { ok: true };
+            isSyncInFlight = true;
             try {
-                const res = await fetch(`${dbUrl}/konstudy_nexus_state.json`);
-                if (!res.ok) return;
-                const cloudData = await res.json();
-                if (cloudData && typeof cloudData === "object") {
-                    const def = createDefaultStore();
-                    store = {
-                        ...def,
-                        ...cloudData,
-                        adminConfig: { ...def.adminConfig, ...(cloudData.adminConfig || {}) },
-                        emailConfig: { ...def.emailConfig, ...(cloudData.emailConfig || {}) },
-                        bannerConfig: { ...def.bannerConfig, ...(cloudData.bannerConfig || {}) }
-                    };
-                    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-                    render();
+                const res = await fetch(`${dbUrl}/konstudy_nexus_state.json?t=${Date.now()}`, {
+                    cache: "no-store"
+                });
+                if (!res.ok) {
+                    const errTxt = await res.text().catch(() => "");
+                    state.cloudSyncStatus = "ERROR";
+                    state.cloudSyncError = `HTTP ${res.status}${errTxt ? ": " + errTxt : ""}`;
+                    if (forceRender) render();
+                    return { ok: false, error: state.cloudSyncError };
                 }
+                const cloudData = await res.json();
+                state.cloudSyncStatus = "LIVE";
+                state.cloudSyncError = "";
+                state.lastCloudSyncTime = new Date().toLocaleTimeString("el-GR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+                if (cloudData === null) {
+                    await syncToFirebaseCloud();
+                    if (forceRender) render();
+                    return { ok: true, initialized: true };
+                }
+
+                if (cloudData && typeof cloudData === "object") {
+                    const remoteTs = Number(cloudData._updatedAt || 0);
+                    const localTs = Number(store._updatedAt || 0);
+
+                    if (remoteTs > localTs) {
+                        mergeRemoteStore(cloudData);
+                        try {
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+                        } catch (_) {}
+                        const activeTag = document.activeElement?.tagName;
+                        const isTyping = activeTag === "INPUT" || activeTag === "TEXTAREA" || activeTag === "SELECT";
+                        if (!isTyping || forceRender) {
+                            render();
+                        }
+                    } else if (localTs > remoteTs) {
+                        await syncToFirebaseCloud();
+                    }
+                }
+                if (forceRender) render();
+                return { ok: true };
+            } catch (err) {
+                state.cloudSyncStatus = "ERROR";
+                state.cloudSyncError = err?.message || "Σφάλμα δικτύου κατά τον συγχρονισμό.";
+                if (forceRender) render();
+                return { ok: false, error: state.cloudSyncError };
+            } finally {
+                isSyncInFlight = false;
+            }
+        }
+
+        async function testAndSyncFirebaseNow() {
+            const inp = document.getElementById("admFirebaseInp");
+            const rawUrl = (inp?.value || store.adminConfig?.firebaseDbUrl || "").trim();
+            const cleanUrl = normalizeFirebaseDbUrl(rawUrl);
+
+            if (!cleanUrl || !cleanUrl.startsWith("https://")) {
+                showToast("Εισαγάγετε ένα έγκυρο URL Firebase που ξεκινά με https://", "error");
+                return;
+            }
+
+            store.adminConfig.firebaseDbUrl = cleanUrl;
+            try {
+                localStorage.setItem(FIREBASE_URL_BACKUP_KEY, cleanUrl);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
             } catch (_) {}
+
+            showToast("Γίνεται έλεγχος σύνδεσης & Live Cloud Sync με το Firebase...", "info");
+            const pullRes = await pullFromFirebaseCloud(false);
+            const pushRes = await syncToFirebaseCloud();
+
+            const statusBox = document.getElementById("firebaseSyncTestStatus");
+            if (pullRes.ok && pushRes.ok) {
+                addAuditLog("ADMIN", `Επιτυχής σύνδεση Live Cloud Sync (${cleanUrl})`);
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch (_) {}
+                if (statusBox) {
+                    statusBox.innerHTML = `<div style="padding:10px 14px;border-radius:10px;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.45);color:#6ee7b7;font-size:13px;font-weight:600;">✅ Επιτυχής σύνδεση &amp; ζωντανός συγχρονισμός με το Firebase Realtime Database!</div>`;
+                }
+                showToast("Το Live Cloud Sync είναι ενεργό και συγχρονισμένο!", "success");
+            } else {
+                const errDetail = pushRes.error || pullRes.error || "Αποτυχία σύνδεσης. Ελέγξτε το URL και τα Rules (.read/.write) στο Firebase.";
+                if (statusBox) {
+                    statusBox.innerHTML = `<div style="padding:10px 14px;border-radius:10px;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;font-size:13px;font-weight:600;">❌ ${escapeHtml(errDetail)}</div>`;
+                }
+                showToast("Αποτυχία σύνδεσης Firebase — δείτε την ένδειξη κάτω από το πεδίο.", "error");
+            }
         }
 
         function isTeacherOrAdmin() {
@@ -846,7 +992,7 @@
             };
             const icons = { success: "✅", error: "❌", warning: "⚠️", info: "ℹ️" };
             const el = document.createElement("div");
-            el.className = `pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-xl border shadow-2xl backdrop-blur-xl text-sm transition-all duration-300 ${colors[type] || colors.info}`;
+            el.className = `pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-2xl border shadow-2xl backdrop-blur-xl text-sm font-medium transition-all duration-300 ${colors[type] || colors.info}`;
             el.innerHTML = `<span>${icons[type] || "ℹ️"}</span><div class="leading-snug">${escapeHtml(message)}</div>`;
             container.appendChild(el);
             setTimeout(() => {
@@ -1146,7 +1292,7 @@
             const email = (document.getElementById("regEmailInp")?.value || "").trim().toLowerCase();
             const specialty = (document.getElementById("regSpecInp")?.value || "").trim();
             const school = (document.getElementById("regSchoolInp")?.value || "").trim();
-            const pw = (document.getElementById("regPwInp")?.value || "").trim();
+            const pw = document.getElementById("regPwInp")?.value || "";
             const gdprTick = Boolean(document.getElementById("regGdprCheck")?.checked);
             const termsTick = Boolean(document.getElementById("regTermsCheck")?.checked);
 
@@ -1377,7 +1523,7 @@
         // =========================================================================
         async function runGeminiTask(mode) {
             if (!isTeacherOrAdmin()) {
-                showToast("Απαιτείται σύνδεση εκπαιδευτικού ή διαχειριστή.", "warning");
+                showToast("Περιεχόμενο κλειδωμένο.", "warning");
                 return;
             }
             const apiKey = (store.adminConfig?.geminiApiKey || "").trim();
@@ -1698,7 +1844,7 @@
             const adminEmail = (document.getElementById("admEmailInp")?.value || "").trim();
             const credlyUrl = (document.getElementById("admCredlyInp")?.value || "").trim();
             const geminiApiKey = (document.getElementById("admGeminiInp")?.value || "").trim();
-            const firebaseDbUrl = (document.getElementById("admFirebaseInp")?.value || "").trim();
+            const firebaseDbUrl = normalizeFirebaseDbUrl(document.getElementById("admFirebaseInp")?.value || "");
             const newAdminPw = (document.getElementById("admNewPwInp")?.value || "").trim();
 
             const pubKey = (document.getElementById("admEmailPubKey")?.value || "").trim();
@@ -1758,7 +1904,7 @@
         }
 
         // =========================================================================
-        // 9. ΑΠΟΔΟΣΗ ΔΙΕΠΑΦΗΣ ΧΡΗΣΤΗ (VIEWS)
+        // 9. ΑΠΟΔΟΣΗ ΔΙΕΠΑΦΗΣ ΧΡΗΣΤΗ (VIEWS & COMPONENTS)
         // =========================================================================
         function renderTopAlertBanner() {
             const b = store.bannerConfig;
@@ -1770,13 +1916,13 @@
             };
             const icons = { warning: "⚠️", critical: "🚨", info: "📢" };
             return `
-                <div class="max-w-7xl mx-auto px-4 pt-4">
+                <div class="max-w-7xl mx-auto px-4 pt-3">
                     <div class="px-4 py-3 rounded-2xl border backdrop-blur-xl flex flex-wrap items-center justify-between gap-3 ${styles[b.type] || styles.warning}">
                         <div class="flex items-center gap-3">
-                            <span class="text-lg">${icons[b.type] || "⚠️"}</span>
+                            <span class="text-xl">${icons[b.type] || "⚠️"}</span>
                             <div>
-                                <strong class="font-bold text-sm">${escapeHtml(b.title)}:</strong>
-                                <span class="text-sm ml-1">${escapeHtml(b.message)}</span>
+                                <strong class="font-bold text-sm uppercase tracking-wide">${escapeHtml(b.title)}:</strong>
+                                <span class="text-sm ml-1.5">${escapeHtml(b.message)}</span>
                             </div>
                         </div>
                     </div>
@@ -1790,27 +1936,26 @@
 
             return `
                 <div class="space-y-6">
-                    <!-- Hero Εισαγωγής -->
                     <div class="glass-panel p-6 sm:p-8 relative overflow-hidden">
                         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
                             <div class="space-y-3 max-w-2xl">
-                                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300 text-xs font-bold">
-                                    <span>🎓 Γενικό Λύκειο</span>
+                                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300 text-xs font-bold tracking-wider uppercase">
+                                    <span>🎓 ΑΠΟΚΛΕΙΣΤΙΚΑ ΓΕΝΙΚΟ ΛΥΚΕΙΟ</span>
                                     <span>•</span>
-                                    <span>Επίσημα Βιβλία Διόφαντος</span>
+                                    <span>ΕΜΠΛΟΥΤΙΣΜΕΝΑ HTML ΒΙΒΛΙΑ ΔΙΟΦΑΝΤΟΣ</span>
                                 </div>
                                 <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white leading-tight">
-                                    Ψηφιακή Πύλη Μελέτης <span class="bg-gradient-to-r from-sky-300 via-indigo-300 to-amber-300 bg-clip-text text-transparent">Α', Β' &amp; Γ' Λυκείου</span>
+                                    Το ψηφιακό κέντρο μελέτης για <span class="bg-gradient-to-r from-sky-400 via-indigo-300 to-amber-300 bg-clip-text text-transparent">Α', Β' &amp; Γ' Λυκείου</span>
                                 </h1>
                                 <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
-                                    Επιλέξτε την τάξη σας για άμεση πρόσβαση στα επίσημα <strong>Εμπλουτισμένα HTML Βιβλία Διόφαντος</strong>, ή χρησιμοποιήστε ελεύθερα χωρίς κωδικό τα διαδραστικά εργαστήρια 3D, τους ιστορικούς χάρτες, το επιστημονικό κομπιουτεράκι και το ημερολόγιο διαγωνισμάτων.
+                                    Επιλέξτε την τάξη σας για να μεταβείτε απευθείας στα επίσημα <strong>Εμπλουτισμένα HTML Βιβλία Διόφαντος</strong>, ή χρησιμοποιήστε ελεύθερα χωρίς κωδικό τα διαδραστικά εργαστήρια, τους ιστορικούς χάρτες, το επιστημονικό κομπιουτεράκι και το ημερολόγιο διαγωνισμάτων.
                                 </p>
                             </div>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3 min-w-[260px]">
                                 <div class="glass-card p-3.5 border-sky-400/30">
                                     <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Επιλεγμένη Τάξη</div>
-                                    <div class="text-sm font-extrabold text-sky-300 mt-0.5">${escapeHtml(selectedGrade.shortTitle)} (${selectedGrade.code})</div>
+                                    <div class="text-base font-extrabold text-sky-300 mt-0.5">${escapeHtml(selectedGrade.shortTitle)} (${selectedGrade.code})</div>
                                 </div>
                                 <div class="glass-card p-3.5 border-amber-400/30">
                                     <div class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Επόμενο Διαγώνισμα</div>
@@ -1822,11 +1967,10 @@
                         </div>
                     </div>
 
-                    <!-- Επιλογή Τάξης Λυκείου (Α', Β', Γ' Λυκείου) -->
                     <div>
                         <div class="flex items-center justify-between mb-3 px-1">
-                            <h2 class="text-base sm:text-lg font-extrabold text-white">1. Επιλέξτε Τάξη Λυκείου</h2>
-                            <span class="text-xs text-slate-400">Κάντε κλικ σε μία τάξη</span>
+                            <h2 class="text-lg font-extrabold text-white">1. Επιλέξτε Τάξη Λυκείου</h2>
+                            <span class="text-xs text-slate-400">Κάντε κλικ σε μία τάξη για άμεσο άνοιγμα βιβλίων Διόφαντος</span>
                         </div>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             ${LYKEIO_GRADES.map(g => {
@@ -1834,25 +1978,25 @@
                                 return `
                                     <div onclick="selectGrade('${g.id}')"
                                          class="grade-card ${isSel ? "selected" : ""}"
-                                         style="background: ${g.gradient}; border-color: ${isSel ? g.accent : "rgba(148,163,184,0.22)"};">
+                                         style="background: ${g.gradient}; border-color: ${isSel ? g.accent : "rgba(148,163,184,0.22)"}; box-shadow: ${isSel ? "0 18px 40px -10px rgba(56,189,248,0.28)" : "none"};">
                                         <div class="flex items-center justify-between gap-2 mb-3">
-                                            <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-slate-950/70" style="color: ${g.accent};">
+                                            <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-slate-950/60 border border-white/10" style="color: ${g.accent};">
                                                 ${escapeHtml(g.badge)}
                                             </span>
-                                            ${isSel ? `<span class="text-xs font-bold px-2 py-0.5 rounded-full bg-white/15 text-white">Επιλεγμένη ✓</span>` : ""}
+                                            ${isSel ? `<span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">Επιλεγμένη</span>` : ""}
                                         </div>
                                         <h3 class="text-xl font-black text-white mb-1.5">${escapeHtml(g.title)}</h3>
                                         <p class="text-xs text-slate-300 leading-relaxed mb-4">${escapeHtml(g.description)}</p>
                                         <div class="space-y-1.5 mb-4">
                                             ${g.highlights.map(h => `
                                                 <div class="text-xs text-slate-200 flex items-center gap-2">
-                                                    <span style="color:${g.accent};">•</span>
+                                                    <span style="color:${g.accent};">▸</span>
                                                     <span>${escapeHtml(h)}</span>
                                                 </div>
                                             `).join("")}
                                         </div>
                                         <div class="pt-2 border-t border-white/10 flex items-center justify-between text-xs font-bold" style="color:${g.accent};">
-                                            <span>Άνοιγμα Βιβλίων ${escapeHtml(g.shortTitle)}</span>
+                                            <span>Προβολή συνδέσμου Διόφαντος</span>
                                             <span>→</span>
                                         </div>
                                     </div>
@@ -1861,56 +2005,54 @@
                         </div>
                     </div>
 
-                    <!-- Άμεση Πρόσβαση στα Εμπλουτισμένα Βιβλία Διόφαντος της Επιλεγμένης Τάξης -->
-                    <div class="glass-panel p-6 border" style="border-color: ${selectedGrade.borderColor};">
+                    <div class="glass-panel p-6 border-2" style="border-color: ${selectedGrade.borderColor};">
                         <div class="flex flex-col md:flex-row md:items-center justify-between gap-5">
                             <div class="space-y-1.5">
                                 <div class="text-xs font-extrabold uppercase tracking-wider" style="color: ${selectedGrade.accent};">
-                                    Επίσημο Αποθετήριο ΙΤΥΕ «Διόφαντος» (ebooks.edu.gr)
+                                    ΕΠΙΣΗΜΟ ΑΠΟΘΕΤΗΡΙΟ ΙΤΥΕ «ΔΙΟΦΑΝΤΟΣ» (EBOOKS.EDU.GR)
                                 </div>
-                                <h3 class="text-xl sm:text-2xl font-black text-white">
+                                <h3 class="text-2xl font-black text-white">
                                     Εμπλουτισμένα HTML Βιβλία — ${escapeHtml(selectedGrade.title)}
                                 </h3>
                                 <p class="text-sm text-slate-300 max-w-2xl">
-                                    Δείτε όλα τα διαδραστικά ψηφιακά βιβλία μαθητή της <strong>${escapeHtml(selectedGrade.title)}</strong> με ενσωματωμένα βίντεο, προσομοιώσεις και ασκήσεις.
+                                    Ανοίξτε τη σελίδα με όλα τα επίσημα εμπλουτισμένα HTML βιβλία της <strong>${escapeHtml(selectedGrade.title)}</strong> και επιλέξτε απευθείας όποιο μάθημα επιθυμείτε.
                                 </p>
                             </div>
                             <div class="flex flex-wrap items-center gap-3 shrink-0">
-                                <a href="${selectedGrade.diofantosHtmlUrl}" target="_blank" rel="noopener noreferrer" class="btn-primary px-5 py-3">
-                                    <span>📚 Εμπλουτισμένα HTML (${escapeHtml(selectedGrade.shortTitle)})</span>
+                                <a href="${selectedGrade.diofantosHtmlUrl}" target="_blank" rel="noopener noreferrer" class="btn-luminous text-sm px-6 py-3.5">
+                                    <span>📚 Άνοιγμα Εμπλουτισμένων HTML Βιβλίων (${escapeHtml(selectedGrade.shortTitle)})</span>
                                     <span>↗</span>
                                 </a>
                                 <a href="${selectedGrade.diofantosPdfUrl}" target="_blank" rel="noopener noreferrer" class="btn-secondary">
-                                    <span>📄 Αρχεία PDF</span>
+                                    <span>📄 Βιβλία PDF</span>
                                     <span>↗</span>
                                 </a>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Γρήγορη Πρόσβαση στα Ανοιχτά Εργαλεία (Χωρίς Κωδικό) -->
                     <div>
-                        <h2 class="text-base sm:text-lg font-extrabold text-white mb-3 px-1">2. Ανοιχτά Εργαλεία Μελέτης (Χωρίς Κωδικό)</h2>
+                        <h2 class="text-lg font-extrabold text-white mb-3 px-1">2. Ανοιχτά Εργαλεία Λυκείου (Χωρίς Κωδικό)</h2>
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                             <div onclick="setTool('simulators')" class="glass-card p-5 cursor-pointer">
-                                <div class="w-10 h-10 rounded-xl bg-sky-500/20 flex items-center justify-center text-xl mb-3">🧪</div>
-                                <h3 class="font-bold text-white text-sm mb-1">Διαδραστικά Εργαστήρια 3D</h3>
-                                <p class="text-xs text-slate-400 leading-relaxed">Προσομοιώσεις PhET 3D, GeoGebra, NASA Eyes και MolView.</p>
+                                <div class="w-11 h-11 rounded-2xl bg-sky-500/15 border border-sky-400/35 flex items-center justify-center text-2xl mb-3">🧪</div>
+                                <h3 class="font-bold text-white text-base mb-1">Διαδραστικά Εργαστήρια</h3>
+                                <p class="text-xs text-slate-400 leading-relaxed">Προσομοιώσεις PhET 3D, GeoGebra και διαδραστικά πειράματα Φυσικής &amp; Χημείας.</p>
                             </div>
                             <div onclick="setTool('historyMaps')" class="glass-card p-5 cursor-pointer">
-                                <div class="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center text-xl mb-3">🗺️</div>
-                                <h3 class="font-bold text-white text-sm mb-1">Ιστορικοί Χάρτες &amp; Χρονογραμμή</h3>
-                                <p class="text-xs text-slate-400 leading-relaxed">Χρονογραμμή &amp; γεωγραφική ανάλυση ύλης Ιστορίας Λυκείου.</p>
+                                <div class="w-11 h-11 rounded-2xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center text-2xl mb-3">🗺️</div>
+                                <h3 class="font-bold text-white text-base mb-1">Ιστορικοί Χάρτες</h3>
+                                <p class="text-xs text-slate-400 leading-relaxed">Χρονογραμμή &amp; γεωγραφική εξερεύνηση από την Κλασική Ελλάδα έως τη νεότερη ιστορία.</p>
                             </div>
                             <div onclick="setTool('sciCalc')" class="glass-card p-5 cursor-pointer">
-                                <div class="w-10 h-10 rounded-xl bg-emerald-500/20 flex items-center justify-center text-xl mb-3">🧮</div>
-                                <h3 class="font-bold text-white text-sm mb-1">Επιστημονικό Κομπιουτεράκι</h3>
-                                <p class="text-xs text-slate-400 leading-relaxed">Τριγωνομετρία, λογάριθμοι και μετατροπέας μονάδων SI.</p>
+                                <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center text-2xl mb-3">🧮</div>
+                                <h3 class="font-bold text-white text-base mb-1">Επιστημονικό Κομπιουτεράκι</h3>
+                                <p class="text-xs text-slate-400 leading-relaxed">Τριγωνομετρικές συναρτήσεις, λογάριθμοι και μετατροπέας μονάδων SI.</p>
                             </div>
                             <div onclick="setTool('examCalendar')" class="glass-card p-5 cursor-pointer">
-                                <div class="w-10 h-10 rounded-xl bg-indigo-500/20 flex items-center justify-center text-xl mb-3">📅</div>
-                                <h3 class="font-bold text-white text-sm mb-1">Ημερολόγιο Διαγωνισμάτων</h3>
-                                <p class="text-xs text-slate-400 leading-relaxed">Προβολή και προγραμματισμός διαγωνισμάτων Α', Β' &amp; Γ' Λυκείου.</p>
+                                <div class="w-11 h-11 rounded-2xl bg-purple-500/15 border border-purple-400/35 flex items-center justify-center text-2xl mb-3">📅</div>
+                                <h3 class="font-bold text-white text-base mb-1">Ημερολόγιο Διαγωνισμάτων</h3>
+                                <p class="text-xs text-slate-400 leading-relaxed">Προβολή και προγραμματισμός διαγωνισμάτων Α', Β' και Γ' Λυκείου.</p>
                             </div>
                         </div>
                     </div>
@@ -1923,11 +2065,11 @@
                 <div class="space-y-6">
                     <div class="glass-panel p-6 sm:p-8">
                         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300 text-xs font-bold mb-3">
-                            📚 Ελεύθερη Πρόσβαση Χωρίς Κωδικό
+                            📚 ΕΠΙΣΗΜΗ ΠΥΛΗ ΒΙΒΛΙΩΝ — ΕΛΕΥΘΕΡΗ ΠΡΟΣΒΑΣΗ ΧΩΡΙΣ ΚΩΔΙΚΟ
                         </div>
                         <h2 class="text-2xl sm:text-3xl font-black text-white mb-2">Εμπλουτισμένα HTML Βιβλία Διόφαντος (Λύκειο)</h2>
                         <p class="text-slate-300 text-sm max-w-3xl">
-                            Επιλέξτε την τάξη σας για να ανοίξετε απευθείας το επίσημο αποθετήριο <strong>ebooks.edu.gr</strong> με όλα τα εμπλουτισμένα HTML βιβλία μαθητή.
+                            Επιλέξτε την τάξη σας παρακάτω για να ανοίξετε απευθείας το επίσημο αποθετήριο <strong>ebooks.edu.gr</strong> με όλα τα εμπλουτισμένα HTML βιβλία μαθητή, ώστε να επιλέξετε το βιβλίο που χρειάζεστε.
                         </p>
                     </div>
 
@@ -1935,7 +2077,7 @@
                         ${LYKEIO_GRADES.map(g => `
                             <div class="glass-panel p-6 flex flex-col justify-between gap-5" style="border-color: ${g.borderColor};">
                                 <div>
-                                    <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-slate-950/80" style="color:${g.accent};">
+                                    <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-slate-900/80 border border-white/10" style="color:${g.accent};">
                                         ${escapeHtml(g.badge)} • ${g.code}
                                     </span>
                                     <h3 class="text-2xl font-black text-white mt-3 mb-2">${escapeHtml(g.title)}</h3>
@@ -1951,7 +2093,7 @@
                                 </div>
 
                                 <div class="space-y-2.5 pt-4 border-t border-white/10">
-                                    <a href="${g.diofantosHtmlUrl}" target="_blank" rel="noopener noreferrer" class="btn-primary w-full text-center">
+                                    <a href="${g.diofantosHtmlUrl}" target="_blank" rel="noopener noreferrer" class="btn-luminous w-full text-center">
                                         <span>🌐 Εμπλουτισμένα HTML Βιβλία</span>
                                         <span>↗</span>
                                     </a>
@@ -1975,31 +2117,31 @@
             const labs = [
                 {
                     title: "PhET Interactive Simulations — Φυσική & Χημεία",
-                    tag: "Προσομοιώσεις 3D & HTML5",
+                    tag: "3D ΠΡΟΣΟΜΟΙΩΣΕΙΣ",
                     desc: "Διαδραστικά πειράματα Μηχανικής, Ηλεκτρομαγνητισμού, Κυμάτων, Κβαντικής Φυσικής και Χημικών Αντιδράσεων (University of Colorado).",
                     url: "https://phet.colorado.edu/el/simulations/filter?levels=high-school&type=html",
                     color: "#38bdf8"
                 },
                 {
                     title: "GeoGebra — Μαθηματικά, Άλγεβρα & Γεωμετρία",
-                    tag: "Γραφικές Παραστάσεις & 3D",
+                    tag: "ΔΙΑΔΡΑΣΤΙΚΑ ΜΑΘΗΜΑΤΙΚΑ",
                     desc: "Γραφικές παραστάσεις συναρτήσεων, παραγώγων, ολοκληρωμάτων, διανυσμάτων και στερεομετρίας 3D.",
                     url: "https://www.geogebra.org/calculator",
-                    color: "#818cf8"
+                    color: "#a855f7"
                 },
                 {
                     title: "NASA Eyes on the Solar System — Αστρονομία 3D",
-                    tag: "Διαστημική Τηλεμετρία 3D",
+                    tag: "3D ΔΙΑΣΤΗΜΑ",
                     desc: "Τρισδιάστατη εξερεύνηση πλανητών, δορυφόρων, αστεροειδών και διαστημικών αποστολών σε πραγματικό χρόνο.",
                     url: "https://eyes.nasa.gov/apps/solar-system/",
                     color: "#fbbf24"
                 },
                 {
                     title: "MolView — 3D Μοριακή Δομή & Οργανική Χημεία",
-                    tag: "Τρισδιάστατα Μόρια",
+                    tag: "3D ΧΗΜΕΙΑ",
                     desc: "Σχεδίαση και τρισδιάστατη απεικόνιση οργανικών ενώσεων, δεσμών και μοριακών τροχιακών.",
                     url: "https://molview.org/",
-                    color: "#34d399"
+                    color: "#10b981"
                 }
             ];
 
@@ -2007,7 +2149,7 @@
                 <div class="space-y-6">
                     <div class="glass-panel p-6 sm:p-8">
                         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-300 text-xs font-bold mb-3">
-                            🧪 Ανοιχτή Πρόσβαση Χωρίς Κωδικό
+                            🧪 ΑΝΟΙΧΤΑ ΔΙΑΔΡΑΣΤΙΚΑ ΕΡΓΑΣΤΗΡΙΑ — ΧΩΡΙΣ ΚΩΔΙΚΟ
                         </div>
                         <h2 class="text-2xl sm:text-3xl font-black text-white mb-2">Διαδραστικά Εργαστήρια &amp; Προσομοιώσεις 3D</h2>
                         <p class="text-slate-300 text-sm max-w-3xl">
@@ -2019,13 +2161,13 @@
                         ${labs.map(l => `
                             <div class="glass-panel p-6 flex flex-col justify-between gap-4">
                                 <div>
-                                    <span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-slate-950/80" style="color:${l.color};">
+                                    <span class="text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-slate-900 border border-white/10" style="color:${l.color};">
                                         ${escapeHtml(l.tag)}
                                     </span>
-                                    <h3 class="text-lg font-bold text-white mt-3 mb-2">${escapeHtml(l.title)}</h3>
+                                    <h3 class="text-xl font-bold text-white mt-3 mb-2">${escapeHtml(l.title)}</h3>
                                     <p class="text-sm text-slate-300 leading-relaxed">${escapeHtml(l.desc)}</p>
                                 </div>
-                                <a href="${l.url}" target="_blank" rel="noopener noreferrer" class="btn-primary w-full sm:w-auto">
+                                <a href="${l.url}" target="_blank" rel="noopener noreferrer" class="btn-luminous w-full sm:w-auto">
                                     <span>Άνοιγμα Εργαστηρίου</span>
                                     <span>↗</span>
                                 </a>
@@ -2044,10 +2186,10 @@
                 <div class="space-y-6">
                     <div class="glass-panel p-6 sm:p-8">
                         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/35 text-amber-300 text-xs font-bold mb-3">
-                            🗺️ Ανοιχτή Πρόσβαση Χωρίς Κωδικό
+                            🗺️ ΙΣΤΟΡΙΚΟΣ ΑΤΛΑΝΤΑΣ ΛΥΚΕΙΟΥ — ΧΩΡΙΣ ΚΩΔΙΚΟ
                         </div>
                         <h2 class="text-2xl sm:text-3xl font-black text-white mb-2">Ιστορικοί Χάρτες &amp; Χρονογραμμή</h2>
-                        <p class="text-slate-300 text-sm">Επιλέξτε ιστορική περίοδο για ανάλυση των κομβικών γεγονότων της ύλης Ιστορίας Λυκείου.</p>
+                        <p class="text-slate-300 text-sm">Επιλέξτε ιστορική περίοδο για να δείτε τα κομβικά γεγονότα της ύλης Ιστορίας Λυκείου και τον γεωγραφικό χώρο.</p>
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -2055,7 +2197,7 @@
                             const sel = h.id === activeItem.id;
                             return `
                                 <button onclick="state.selectedHistoryId='${h.id}'; render();"
-                                        class="p-4 rounded-2xl border text-left transition-all cursor-pointer ${sel ? "bg-sky-500/20 border-sky-400 text-white shadow-lg" : "bg-slate-900/70 border-slate-700/60 text-slate-300 hover:border-sky-400/50"}">
+                                        class="p-4 rounded-2xl border text-left transition-all cursor-pointer ${sel ? "bg-amber-500/20 border-amber-400 text-white" : "bg-slate-900/70 border-slate-700/60 text-slate-300 hover:border-sky-400/50"}">
                                     <div class="text-xs font-extrabold text-amber-300">${escapeHtml(h.period)}</div>
                                     <div class="font-bold text-sm mt-1">${escapeHtml(h.title)}</div>
                                 </button>
@@ -2069,11 +2211,11 @@
                             <h3 class="text-2xl font-black text-white">${escapeHtml(activeItem.title)}</h3>
                             <p class="text-sm text-slate-300 leading-relaxed">${escapeHtml(activeItem.summary)}</p>
                             <div class="pt-3 border-t border-white/10">
-                                <div class="text-xs font-bold text-sky-300 uppercase mb-2.5">Κομβικά Ιστορικά Γεγονότα</div>
+                                <div class="text-xs font-bold text-slate-400 uppercase mb-2.5">Κομβικά Ιστορικά Ορόσημα</div>
                                 <div class="space-y-2">
                                     ${activeItem.keyEvents.map(ev => `
-                                        <div class="px-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-sm text-slate-200 flex items-center gap-2.5">
-                                            <span class="text-sky-400 font-bold">•</span>
+                                        <div class="px-3.5 py-2.5 rounded-xl bg-slate-900/80 border border-slate-700/60 text-sm text-slate-200 flex items-center gap-2.5">
+                                            <span class="text-amber-400 font-bold">◆</span>
                                             <span>${escapeHtml(ev)}</span>
                                         </div>
                                     `).join("")}
@@ -2082,10 +2224,10 @@
                         </div>
 
                         <div class="glass-panel p-4 flex flex-col gap-3">
-                            <div class="text-xs font-bold text-slate-300 px-1">Διαδραστικός Γεωγραφικός Χάρτης Ανατολικής Μεσογείου</div>
-                            <iframe title="Ιστορικός Χάρτης" src="${mapUrl}" class="w-full h-80 rounded-xl border border-slate-700"></iframe>
+                            <div class="text-xs font-bold text-slate-300 px-1">Διαδραστικός Γεωγραφικός Χάρτης Ανατολικής Μεσογείου &amp; Ελλάδας</div>
+                            <iframe title="Ιστορικός Χάρτης" src="${mapUrl}" class="w-full h-80 rounded-xl border border-slate-700/60"></iframe>
                             <a href="https://www.openstreetmap.org/search?query=${encodeURIComponent(activeItem.mapQuery)}" target="_blank" rel="noopener noreferrer" class="btn-secondary text-xs w-full">
-                                <span>Εστίαση στον χάρτη: ${escapeHtml(activeItem.mapQuery)} ↗</span>
+                                <span>Άνοιγμα εστιασμένου χάρτη περιοχής (${escapeHtml(activeItem.mapQuery)}) ↗</span>
                             </a>
                         </div>
                     </div>
@@ -2111,27 +2253,27 @@
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <div class="glass-panel p-6 space-y-4">
                         <div>
-                            <span class="text-xs font-bold text-sky-300 uppercase">🧮 Ανοιχτό Εργαλείο • Μοίρες (DEG)</span>
+                            <span class="text-xs font-bold text-sky-300 uppercase">🧮 ΕΠΙΣΤΗΜΟΝΙΚΟΣ ΥΠΟΛΟΓΙΣΤΗΣ (ΜΟΙΡΕΣ)</span>
                             <h2 class="text-xl font-black text-white mt-1">Επιστημονικό Κομπιουτεράκι</h2>
                         </div>
-                        <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-right">
+                        <div class="p-4 rounded-2xl bg-slate-950/90 border border-slate-700/70 text-right">
                             <div class="text-xs text-slate-400 h-5 overflow-hidden">${escapeHtml(state.calcFormula)}</div>
                             <div class="text-2xl sm:text-3xl font-mono font-bold text-sky-300 overflow-x-auto">${escapeHtml(state.calcDisplay)}</div>
                         </div>
                         <div class="grid grid-cols-4 gap-2">
                             ${buttons.map(btn => `
                                 <button onclick="calcPress('${btn}')"
-                                        class="py-3 rounded-xl font-bold text-sm transition cursor-pointer ${btn === "C" || btn === "BACK" ? "bg-rose-500/20 border border-rose-400/40 text-rose-200 hover:bg-rose-500/30" : "bg-slate-900/90 border border-slate-700/70 text-slate-100 hover:border-sky-400"}">
+                                        class="py-3 rounded-xl font-bold text-sm transition cursor-pointer ${btn === "C" || btn === "BACK" ? "bg-rose-500/20 border border-rose-400/40 text-rose-200 hover:bg-rose-500/30" : "bg-slate-900/85 border border-slate-700/60 text-slate-100 hover:border-sky-400/50"}">
                                     ${btn === "BACK" ? "⌫" : escapeHtml(btn)}
                                 </button>
                             `).join("")}
                         </div>
-                        <button onclick="calcPress('=')" class="btn-primary w-full py-3.5 text-base font-black">=</button>
+                        <button onclick="calcPress('=')" class="btn-luminous w-full py-3.5 text-base font-black">=</button>
                     </div>
 
                     <div class="glass-panel p-6 space-y-4">
                         <div>
-                            <span class="text-xs font-bold text-emerald-300 uppercase">⚖️ Φυσική &amp; Χημεία Λυκείου</span>
+                            <span class="text-xs font-bold text-emerald-300 uppercase">⚖️ ΦΥΣΙΚΗ &amp; ΧΗΜΕΙΑ ΛΥΚΕΙΟΥ</span>
                             <h2 class="text-xl font-black text-white mt-1">Μετατροπέας Μονάδων Διεθνούς Συστήματος (SI)</h2>
                         </div>
 
@@ -2162,10 +2304,10 @@
                             </div>
                         </div>
 
-                        <div class="p-5 rounded-2xl bg-sky-500/10 border border-sky-400/35">
-                            <div class="text-xs font-bold text-sky-300 uppercase">Αποτέλεσμα Μετατροπής</div>
+                        <div class="p-5 rounded-2xl bg-emerald-500/10 border border-emerald-400/35">
+                            <div class="text-xs font-bold text-emerald-300 uppercase">Αποτέλεσμα Μετατροπής</div>
                             <div class="text-2xl font-black text-white mt-1 font-mono">
-                                ${escapeHtml(computeSiResult())} <span class="text-base text-sky-300">${escapeHtml(state.siTo)}</span>
+                                ${escapeHtml(computeSiResult())} <span class="text-base text-emerald-300">${escapeHtml(state.siTo)}</span>
                             </div>
                         </div>
                     </div>
@@ -2177,15 +2319,15 @@
             return `
                 <div class="space-y-6">
                     <div class="glass-panel p-6 sm:p-8">
-                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300 text-xs font-bold mb-3">
-                            📅 Ανοιχτή Πρόσβαση Χωρίς Κωδικό
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-purple-500/15 border border-purple-400/35 text-purple-300 text-xs font-bold mb-3">
+                            📅 ΗΜΕΡΟΛΟΓΙΟ ΔΙΑΓΩΝΙΣΜΑΤΩΝ — ΑΝΟΙΧΤΗ ΠΡΟΣΒΑΣΗ ΧΩΡΙΣ ΚΩΔΙΚΟ
                         </div>
                         <h2 class="text-2xl sm:text-3xl font-black text-white mb-2">Πρόγραμμα Διαγωνισμάτων Λυκείου</h2>
                         <p class="text-slate-300 text-sm">Προβολή και καταχώρηση προγραμματισμένων διαγωνισμάτων Α', Β' και Γ' Λυκείου.</p>
                     </div>
 
                     <div class="glass-panel p-6 space-y-4">
-                        <h3 class="text-base font-bold text-white">+ Προσθήκη Νέου Διαγωνίσματος</h3>
+                        <h3 class="text-base font-bold text-white">+ Καταχώρηση Νέου Διαγωνίσματος</h3>
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                             <div>
                                 <label class="block text-xs font-bold text-slate-400 mb-1">Ημερομηνία</label>
@@ -2208,7 +2350,7 @@
                                 <input id="calCourseInp" type="text" placeholder="π.χ. Φυσική - Ταλαντώσεις" class="nexus-input">
                             </div>
                         </div>
-                        <button onclick="addCalendarExamEvent()" class="btn-primary">Καταχώρηση στο Ημερολόγιο</button>
+                        <button onclick="addCalendarExamEvent()" class="btn-luminous">Προσθήκη στο Ημερολόγιο</button>
                     </div>
 
                     <div class="space-y-3">
@@ -2217,8 +2359,8 @@
                         ` : store.examEvents.map(ev => `
                             <div class="glass-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                 <div class="flex items-start sm:items-center gap-4">
-                                    <div class="px-3.5 py-2 rounded-xl bg-sky-500/15 border border-sky-400/35 text-center shrink-0">
-                                        <div class="text-xs font-extrabold text-sky-300">${escapeHtml(ev.date)}</div>
+                                    <div class="px-3.5 py-2 rounded-xl bg-purple-500/15 border border-purple-400/35 text-center shrink-0">
+                                        <div class="text-xs font-extrabold text-purple-300">${escapeHtml(ev.date)}</div>
                                         <div class="text-[11px] text-slate-300 font-semibold">${escapeHtml(ev.grade)}</div>
                                     </div>
                                     <div>
@@ -2234,13 +2376,29 @@
             `;
         }
 
+        function renderLockedGenericGate() {
+            return `
+                <div class="glass-panel p-8 max-w-lg mx-auto text-center space-y-4">
+                    <div class="w-14 h-14 rounded-2xl bg-slate-800/90 border border-slate-700 flex items-center justify-center text-3xl mx-auto">🔒</div>
+                    <h2 class="text-xl font-black text-white">Περιεχόμενο Κλειδωμένο</h2>
+                    <p class="text-sm text-slate-300">
+                        Η ενότητα αυτή είναι κλειδωμένη. Απαιτείται σύνδεση εξουσιοδοτημένου λογαριασμού για πρόσβαση.
+                    </p>
+                    <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+                        <button onclick="setTool('teacherAuth')" class="btn-luminous">Σύνδεση Λογαριασμού</button>
+                        <button onclick="setTool('dashboard')" class="btn-secondary">Επιστροφή στην Αρχική</button>
+                    </div>
+                </div>
+            `;
+        }
+
         function renderPending2FABox() {
             const p = state.pending2FA;
             if (!p) return "";
             return `
                 <div class="glass-panel p-6 sm:p-8 max-w-lg mx-auto border-2 border-sky-400/50 space-y-5">
                     <div class="text-center space-y-2">
-                        <div class="w-14 h-14 rounded-2xl bg-sky-500/20 flex items-center justify-center text-3xl mx-auto">🔐</div>
+                        <div class="w-14 h-14 rounded-2xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-3xl mx-auto">🔐</div>
                         <h3 class="text-xl font-black text-white">Επαλήθευση Διπλού Παράγοντα (2FA)</h3>
                         <p class="text-xs text-slate-300">
                             Στάλθηκε 6-ψήφιος κωδικός ασφαλείας στο <strong>${escapeHtml(p.email)}</strong>.
@@ -2267,7 +2425,7 @@
                     </div>
 
                     <div class="flex items-center gap-3">
-                        <button onclick="verifyPending2FA()" class="btn-primary flex-1">Επιβεβαίωση &amp; Είσοδος</button>
+                        <button onclick="verifyPending2FA()" class="btn-luminous flex-1">Επιβεβαίωση &amp; Είσοδος</button>
                         <button onclick="cancelPending2FA()" class="btn-secondary">Ακύρωση</button>
                     </div>
                 </div>
@@ -2284,9 +2442,9 @@
                 return `
                     <div class="glass-panel p-6 sm:p-8 max-w-xl mx-auto space-y-5">
                         <div class="flex items-center gap-4">
-                            <div class="w-14 h-14 rounded-2xl bg-emerald-500/20 flex items-center justify-center text-2xl">👨‍🏫</div>
+                            <div class="w-14 h-14 rounded-2xl bg-emerald-500/20 border border-emerald-400/40 flex items-center justify-center text-2xl">👨‍🏫</div>
                             <div>
-                                <div class="text-xs font-bold text-emerald-300 uppercase">Επαληθευμένος Εκπαιδευτικός (2FA)</div>
+                                <div class="text-xs font-bold text-emerald-300 uppercase">ΠΙΣΤΟΠΟΙΗΜΕΝΟΣ ΕΚΠΑΙΔΕΥΤΙΚΟΣ (2FA ΕΝΕΡΓΟ)</div>
                                 <h2 class="text-xl font-black text-white">${escapeHtml(t.fullName)}</h2>
                                 <div class="text-xs text-slate-400">${escapeHtml(t.specialty)} • ${escapeHtml(t.school)}</div>
                             </div>
@@ -2295,7 +2453,7 @@
                             Έχετε πλήρη πρόσβαση στα εργαλεία Gemini AI (Δημιουργός Διαγωνισμάτων, Σενάρια Διδασκαλίας 45', Διορθωτής Εκθέσεων), στην Αίθουσα Εκπαιδευτικών και στο Αποθετήριο Υλικού.
                         </p>
                         <div class="flex flex-wrap gap-3">
-                            <button onclick="setTool('examGenerator')" class="btn-primary">📝 Άνοιγμα Εργαλείων AI</button>
+                            <button onclick="setTool('examGenerator')" class="btn-luminous">📝 Άνοιγμα Εργαλείων AI</button>
                             <button onclick="logoutAll()" class="btn-danger">Αποσύνδεση</button>
                         </div>
                     </div>
@@ -2307,11 +2465,11 @@
                     <div class="glass-panel p-6 sm:p-8 space-y-5">
                         <div class="flex rounded-xl bg-slate-950/80 p-1 border border-slate-800">
                             <button onclick="state.authTab='login'; render();"
-                                    class="flex-1 py-2.5 rounded-lg text-xs font-bold transition cursor-pointer ${state.authTab === "login" ? "bg-sky-500/25 text-sky-200 border border-sky-400/40" : "text-slate-400 hover:text-white"}">
+                                    class="flex-1 py-2.5 rounded-lg text-sm font-bold transition cursor-pointer ${state.authTab === "login" ? "bg-sky-500/25 text-sky-200 border border-sky-400/40" : "text-slate-400 hover:text-white"}">
                                 Είσοδος Εκπαιδευτικού (2FA)
                             </button>
                             <button onclick="state.authTab='register'; render();"
-                                    class="flex-1 py-2.5 rounded-lg text-xs font-bold transition cursor-pointer ${state.authTab === "register" ? "bg-indigo-500/25 text-indigo-200 border border-indigo-400/40" : "text-slate-400 hover:text-white"}">
+                                    class="flex-1 py-2.5 rounded-lg text-sm font-bold transition cursor-pointer ${state.authTab === "register" ? "bg-amber-500/25 text-amber-200 border border-amber-400/40" : "text-slate-400 hover:text-white"}">
                                 Νέα Εγγραφή Εκπαιδευτικού
                             </button>
                         </div>
@@ -2320,7 +2478,7 @@
                             <div class="space-y-4">
                                 <div>
                                     <h2 class="text-xl font-black text-white">Είσοδος Πιστοποιημένων Εκπαιδευτικών</h2>
-                                    <p class="text-xs text-slate-400 mt-1">Απαιτείται επαλήθευση διπλού παράγοντα (2FA) μέσω email.</p>
+                                    <p class="text-xs text-slate-400 mt-1">Προστασία διπλού παράγοντα (2FA) μέσω EmailJS και κρυπτογράφηση SHA-256.</p>
                                 </div>
                                 <div>
                                     <label class="block text-xs font-bold text-slate-300 mb-1">Υπηρεσιακό ή Προσωπικό Email</label>
@@ -2332,7 +2490,7 @@
                                            onkeydown="if(event.key==='Enter') handleTeacherLogin()"
                                            class="nexus-input">
                                 </div>
-                                <button onclick="handleTeacherLogin()" class="btn-primary w-full py-3">Συνέχεια με 2FA →</button>
+                                <button onclick="handleTeacherLogin()" class="btn-luminous w-full py-3">Συνέχεια με Επαλήθευση 2FA →</button>
                             </div>
                         ` : `
                             <div class="space-y-3.5">
@@ -2363,7 +2521,6 @@
                                     <input id="regPwInp" type="password" placeholder="••••••••" class="nexus-input">
                                 </div>
 
-                                <!-- Υποχρεωτική Συγκατάθεση GDPR & Όρων Χρήσης -->
                                 <div class="p-3.5 rounded-xl bg-slate-950/75 border border-slate-800 space-y-2.5 text-xs text-slate-300">
                                     <label class="flex items-start gap-2.5 cursor-pointer">
                                         <input id="regGdprCheck" type="checkbox" class="mt-0.5 accent-sky-400">
@@ -2382,7 +2539,7 @@
                                     </label>
                                 </div>
 
-                                <button onclick="handleTeacherRegister()" class="btn-primary w-full py-3">Υποβολή Αίτησης Εγγραφής</button>
+                                <button onclick="handleTeacherRegister()" class="btn-luminous w-full py-3">Υποβολή Αίτησης Εγγραφής</button>
                             </div>
                         `}
                     </div>
@@ -2392,22 +2549,13 @@
 
         function renderProtectedAiView(mode) {
             if (!isTeacherOrAdmin()) {
-                return `
-                    <div class="glass-panel p-8 max-w-lg mx-auto text-center space-y-4">
-                        <div class="text-4xl">🔒</div>
-                        <h2 class="text-xl font-black text-white">Περιεχόμενο Κλειδωμένο</h2>
-                        <p class="text-sm text-slate-300">
-                            Περιεχόμενο Κλειδωμένο — Απαιτείται σύνδεση εξουσιοδοτημένου λογαριασμού.
-                        </p>
-                        <button onclick="setTool('teacherAuth')" class="btn-primary">Είσοδος Λογαριασμού</button>
-                    </div>
-                `;
+                return renderLockedGenericGate();
             }
 
             const titles = {
-                exam: { badge: "📝 Gemini AI • Αξιολόγηση", title: "AI Δημιουργός Διαγωνισμάτων Λυκείου", subjLabel: "Μάθημα", topicLabel: "Ενότητα / Ύλη Εξέτασης" },
-                lesson: { badge: "🎯 Gemini AI • Σχεδιασμός", title: "AI Σενάρια Διδασκαλίας 45'", subjLabel: "Μάθημα", topicLabel: "Διδακτική Ενότητα & Στόχοι" },
-                essay: { badge: "✍️ Gemini AI • Έκθεση", title: "AI Διορθωτής Εκθέσεων & Παραγωγής Λόγου", subjLabel: "Θέμα Έκθεσης", topicLabel: "Κείμενο Μαθητή προς Αξιολόγηση" }
+                exam: { badge: "📝 GEMINI AI", title: "AI Δημιουργός Διαγωνισμάτων Λυκείου", subjLabel: "Μάθημα", topicLabel: "Ενότητα / Ύλη Εξέτασης" },
+                lesson: { badge: "🎯 GEMINI AI", title: "AI Σενάρια Διδασκαλίας 45'", subjLabel: "Μάθημα", topicLabel: "Διδακτική Ενότητα & Στόχοι" },
+                essay: { badge: "✍️ GEMINI AI", title: "AI Διορθωτής Εκθέσεων & Παραγωγής Λόγου", subjLabel: "Θέμα Έκθεσης", topicLabel: "Κείμενο Μαθητή προς Αξιολόγηση" }
             };
             const info = titles[mode] || titles.exam;
 
@@ -2434,8 +2582,8 @@
                             <label class="block text-xs font-bold text-slate-400 mb-1">${info.topicLabel}</label>
                             <textarea id="aiTopicInp" rows="4" placeholder="Περιγράψτε την ύλη ή επικολλήστε το κείμενο..." class="nexus-input"></textarea>
                         </div>
-                        <button onclick="runGeminiTask('${mode}')" class="btn-primary" ${state.aiLoading ? "disabled" : ""}>
-                            ${state.aiLoading ? "⏳ Δημιουργία με Gemini AI..." : "✨ Παραγωγή Περιεχομένου AI"}
+                        <button onclick="runGeminiTask('${mode}')" class="btn-luminous" ${state.aiLoading ? "disabled" : ""}>
+                            ${state.aiLoading ? "⏳ Επεξεργασία από Gemini AI..." : "✨ Δημιουργία με Gemini AI"}
                         </button>
                     </div>
 
@@ -2443,9 +2591,9 @@
                         <div class="glass-panel p-6 space-y-3">
                             <div class="flex items-center justify-between">
                                 <span class="text-xs font-bold text-emerald-300 uppercase">Αποτέλεσμα Gemini AI</span>
-                                <button onclick="copyAiOutput()" class="btn-secondary text-xs">📋 Αντιγραφή Κειμένου</button>
+                                <button onclick="copyAiOutput()" class="btn-secondary text-xs">📋 Αντιγραφή</button>
                             </div>
-                            <pre class="whitespace-pre-wrap font-sans text-sm text-slate-200 leading-relaxed bg-slate-950/80 p-4 rounded-xl border border-slate-800">${escapeHtml(state.aiOutput)}</pre>
+                            <pre class="whitespace-pre-wrap font-sans text-sm text-slate-200 leading-relaxed bg-slate-950/70 p-4 rounded-xl border border-slate-800">${escapeHtml(state.aiOutput)}</pre>
                         </div>
                     ` : ""}
                 </div>
@@ -2454,21 +2602,14 @@
 
         function renderLoungeView() {
             if (!isTeacherOrAdmin()) {
-                return `
-                    <div class="glass-panel p-8 max-w-lg mx-auto text-center space-y-4">
-                        <div class="text-4xl">🔒</div>
-                        <h2 class="text-xl font-black text-white">Περιεχόμενο Κλειδωμένο</h2>
-                        <p class="text-sm text-slate-300">Περιεχόμενο Κλειδωμένο — Απαιτείται σύνδεση εξουσιοδοτημένου λογαριασμού.</p>
-                        <button onclick="setTool('teacherAuth')" class="btn-primary">Είσοδος Λογαριασμού</button>
-                    </div>
-                `;
+                return renderLockedGenericGate();
             }
 
             return `
                 <div class="glass-panel p-6 space-y-4">
                     <div class="flex items-center justify-between">
                         <div>
-                            <div class="text-xs font-bold text-sky-300 uppercase">🏛️ Κοινότητα Καθηγητών Λυκείου</div>
+                            <div class="text-xs font-bold text-sky-300 uppercase">🏛️ ΕΣΩΤΕΡΙΚΗ ΕΠΙΚΟΙΝΩΝΙΑ</div>
                             <h2 class="text-xl font-black text-white">Αίθουσα Εκπαιδευτικών (Live Chat)</h2>
                         </div>
                     </div>
@@ -2479,7 +2620,7 @@
                                 <div>
                                     <div class="flex items-center gap-2">
                                         <strong class="text-sm text-sky-300">${escapeHtml(m.author)}</strong>
-                                        <span class="text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">${escapeHtml(m.role)}</span>
+                                        <span class="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">${escapeHtml(m.role)}</span>
                                     </div>
                                     <p class="text-sm text-slate-200 mt-1">${escapeHtml(m.text)}</p>
                                 </div>
@@ -2489,10 +2630,10 @@
                     </div>
 
                     <div class="flex gap-2.5">
-                        <input id="loungeMsgInp" type="text" placeholder="Γράψτε μήνυμα στους συναδέλφους..."
+                        <input id="loungeMsgInp" type="text" placeholder="Γράψτε ένα μήνυμα προς τους συναδέλφους..."
                                onkeydown="if(event.key==='Enter') postLoungeMessage()"
                                class="nexus-input">
-                        <button onclick="postLoungeMessage()" class="btn-primary shrink-0">Αποστολή</button>
+                        <button onclick="postLoungeMessage()" class="btn-luminous shrink-0">Αποστολή</button>
                     </div>
                 </div>
             `;
@@ -2500,14 +2641,7 @@
 
         function renderRepositoryView() {
             if (!isTeacherOrAdmin()) {
-                return `
-                    <div class="glass-panel p-8 max-w-lg mx-auto text-center space-y-4">
-                        <div class="text-4xl">🔒</div>
-                        <h2 class="text-xl font-black text-white">Περιεχόμενο Κλειδωμένο</h2>
-                        <p class="text-sm text-slate-300">Περιεχόμενο Κλειδωμένο — Απαιτείται σύνδεση εξουσιοδοτημένου λογαριασμού.</p>
-                        <button onclick="setTool('teacherAuth')" class="btn-primary">Είσοδος Λογαριασμού</button>
-                    </div>
-                `;
+                return renderLockedGenericGate();
             }
 
             return `
@@ -2527,7 +2661,7 @@
                             <input id="repoDescInp" type="text" placeholder="Σύντομη περιγραφή ύλης" class="nexus-input">
                             <input id="repoLinkInp" type="url" placeholder="Σύνδεσμος αρχείου (Google Drive / OneDrive / Διόφαντος)" class="nexus-input">
                         </div>
-                        <button onclick="addRepositoryItem()" class="btn-primary">Δημοσίευση Υλικού</button>
+                        <button onclick="addRepositoryItem()" class="btn-luminous">Δημοσίευση στο Αποθετήριο</button>
                     </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2535,7 +2669,7 @@
                             <div class="glass-card p-5 flex flex-col justify-between gap-3">
                                 <div>
                                     <div class="flex items-center justify-between gap-2 mb-2">
-                                        <span class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-sky-500/20 text-sky-300">
+                                        <span class="text-xs font-bold px-2.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-400/30">
                                             ${escapeHtml(item.grade)} • ${escapeHtml(item.subject)}
                                         </span>
                                         <button onclick="deleteRepositoryItem('${item.id}')" class="btn-danger text-xs">Διαγραφή</button>
@@ -2544,7 +2678,7 @@
                                     <p class="text-xs text-slate-300 mt-1">${escapeHtml(item.description)}</p>
                                     <div class="text-[11px] text-slate-400 mt-2">Ανάρτηση: ${escapeHtml(item.author)}</div>
                                 </div>
-                                ${item.link ? `<a href="${escapeHtml(item.link)}" target="_blank" rel="noopener noreferrer" class="btn-secondary text-xs">Άνοιγμα Αρχείου ↗</a>` : ""}
+                                ${item.link ? `<a href="${escapeHtml(item.link)}" target="_blank" rel="noopener noreferrer" class="btn-secondary text-xs">Άνοιγμα Πόρου ↗</a>` : ""}
                             </div>
                         `).join("")}
                     </div>
@@ -2555,7 +2689,7 @@
         function renderSupportView() {
             return `
                 <div class="max-w-2xl mx-auto glass-panel p-6 sm:p-8 space-y-4">
-                    <div class="text-xs font-bold text-sky-300 uppercase">📩 Υποστήριξη &amp; Επικοινωνία</div>
+                    <div class="text-xs font-bold text-sky-300 uppercase">📩 ΥΠΟΣΤΗΡΙΞΗ &amp; ΕΠΙΚΟΙΝΩΝΙΑ</div>
                     <h2 class="text-2xl font-black text-white">Επικοινωνία με τη Διαχείριση</h2>
                     <p class="text-sm text-slate-300">
                         Για τεχνική υποστήριξη, επαναφορά κωδικού εκπαιδευτικού ή ερωτήματα προστασίας δεδομένων (GDPR), συμπληρώστε την παρακάτω φόρμα.
@@ -2583,7 +2717,7 @@
                         <label class="block text-xs font-bold text-slate-400 mb-1">Μήνυμα *</label>
                         <textarea id="supMsgInp" rows="4" placeholder="Περιγράψτε το αίτημά σας..." class="nexus-input"></textarea>
                     </div>
-                    <button onclick="submitSupportTicket()" class="btn-primary w-full py-3">Αποστολή Μηνύματος</button>
+                    <button onclick="submitSupportTicket()" class="btn-luminous w-full py-3">Αποστολή Μηνύματος</button>
                 </div>
             `;
         }
@@ -2596,8 +2730,8 @@
                 return `
                     <div class="max-w-md mx-auto glass-panel p-6 sm:p-8 space-y-5">
                         <div class="text-center space-y-2">
-                            <div class="w-12 h-12 rounded-2xl bg-sky-500/20 flex items-center justify-center text-2xl mx-auto">🛡️</div>
-                            <h2 class="text-xl font-black text-white">Κέντρο Διαχειριστή</h2>
+                            <div class="w-12 h-12 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-2xl mx-auto">🛡️</div>
+                            <h2 class="text-xl font-black text-white">Περιοχή Διαχειριστή</h2>
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-400 mb-1.5">Κωδικός Πρόσβασης</label>
@@ -2605,27 +2739,36 @@
                                    onkeydown="if(event.key==='Enter') handleAdminLogin()"
                                    class="nexus-input">
                         </div>
-                        <button onclick="handleAdminLogin()" class="btn-primary w-full py-3">Είσοδος</button>
+                        <button onclick="handleAdminLogin()" class="btn-luminous w-full py-3">Σύνδεση</button>
                     </div>
                 `;
             }
 
+            const cloudBadgeMap = {
+                LIVE: { cls: "bg-emerald-500/15 border-emerald-400/40 text-emerald-300", text: `🟢 Live Cloud Sync Ενεργό${state.lastCloudSyncTime ? " (" + state.lastCloudSyncTime + ")" : ""}` },
+                SYNCING: { cls: "bg-sky-500/15 border-sky-400/40 text-sky-300", text: "🔄 Συγχρονισμός σε εξέλιξη..." },
+                ERROR: { cls: "bg-rose-500/15 border-rose-400/40 text-rose-300", text: "🔴 Σφάλμα Συγχρονισμού Cloud" },
+                OFFLINE: { cls: "bg-slate-800 border-slate-700 text-slate-300", text: "⚪ Τοπική Λειτουργία (Χωρίς Cloud URL)" }
+            };
+            const cb = cloudBadgeMap[state.cloudSyncStatus] || cloudBadgeMap.OFFLINE;
+
             return `
                 <div class="space-y-6">
-                    <!-- Επικεφαλίδα Διαχειριστή -->
                     <div class="glass-panel p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-amber-400/40">
                         <div>
-                            <div class="text-xs font-extrabold text-amber-300 uppercase tracking-wider">🛡️ Πλήρης Διαχείριση Πλατφόρμας</div>
-                            <h2 class="text-2xl font-black text-white mt-0.5">Κέντρο Διαχειριστή KonStudy Nexus</h2>
+                            <div class="text-xs font-extrabold text-amber-300 uppercase tracking-wider">🛡️ SUPER ADMIN — ΠΛΗΡΗΣ ΕΛΕΓΧΟΣ ΠΛΑΤΦΟΡΜΑΣ</div>
+                            <h2 class="text-2xl font-black text-white mt-0.5">Κέντρο Διαχείρισης &amp; Ασφαλείας</h2>
                         </div>
-                        <button onclick="logoutAll()" class="btn-danger">Αποσύνδεση Διαχειριστή</button>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                            <span class="text-xs font-bold px-3 py-1.5 rounded-xl border ${cb.cls}">${escapeHtml(cb.text)}</span>
+                            <button onclick="logoutAll()" class="btn-danger">Αποσύνδεση Διαχειριστή</button>
+                        </div>
                     </div>
 
-                    <!-- 1. Ρύθμιση Banner Κορυφής Σελίδας -->
                     <div class="glass-panel p-6 space-y-4">
-                        <h3 class="text-lg font-extrabold text-white">📢 Διαχείριση Banner Κορυφής (Ανακοίνωση / Προειδοποίηση)</h3>
+                        <h3 class="text-lg font-extrabold text-white">📢 Banner Προειδοποίησης / Έκτακτης Ειδοποίησης</h3>
                         <div class="flex items-center gap-3">
-                            <input id="admBannerEnabled" type="checkbox" ${store.bannerConfig.enabled ? "checked" : ""} class="w-4 h-4 accent-sky-400">
+                            <input id="admBannerEnabled" type="checkbox" ${store.bannerConfig.enabled ? "checked" : ""} class="w-4 h-4 accent-amber-400">
                             <label for="admBannerEnabled" class="text-sm font-bold text-slate-200 cursor-pointer">Ενεργοποίηση Banner στην κορυφή όλης της σελίδας</label>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2634,7 +2777,7 @@
                                 <select id="admBannerType" class="nexus-input">
                                     <option value="warning" ${store.bannerConfig.type === "warning" ? "selected" : ""}>⚠️ Προειδοποίηση (Κίτρινο)</option>
                                     <option value="critical" ${store.bannerConfig.type === "critical" ? "selected" : ""}>🚨 Κρίσιμη Ειδοποίηση (Κόκκινο)</option>
-                                    <option value="info" ${store.bannerConfig.type === "info" ? "selected" : ""}>📢 Ενημέρωση (Μπλε)</option>
+                                    <option value="info" ${store.bannerConfig.type === "info" ? "selected" : ""}>📢 Ενημέρωση (Γαλάζιο)</option>
                                 </select>
                             </div>
                             <div class="sm:col-span-2">
@@ -2646,13 +2789,12 @@
                             <label class="block text-xs font-bold text-slate-400 mb-1">Κείμενο Ανακοίνωσης</label>
                             <input id="admBannerMsg" type="text" value="${escapeHtml(store.bannerConfig.message)}" class="nexus-input">
                         </div>
-                        <button onclick="saveBannerSettings()" class="btn-primary">Αποθήκευση Banner</button>
+                        <button onclick="saveBannerSettings()" class="btn-luminous">Αποθήκευση &amp; Εφαρμογή Banner</button>
                     </div>
 
-                    <!-- 2. Διαχείριση Εκπαιδευτικών (Έγκριση, Απόρριψη, Αλλαγή Κωδικού & Email, Διαγραφή) -->
                     <div class="glass-panel p-6 space-y-4">
                         <div class="flex items-center justify-between">
-                            <h3 class="text-lg font-extrabold text-white">👨‍🏫 Διαχείριση Λογαριασμών Εκπαιδευτικών</h3>
+                            <h3 class="text-lg font-extrabold text-white">👨‍🏫 Διαχείριση Εκπαιδευτικών &amp; Αλλαγή Email / Κωδικών</h3>
                             <span class="text-xs text-slate-400">Σύνολο: ${store.teachers.length}</span>
                         </div>
 
@@ -2665,29 +2807,29 @@
                                     REJECTED: "bg-rose-500/20 text-rose-300 border-rose-400/40"
                                 };
                                 return `
-                                    <div class="p-4 rounded-2xl bg-slate-950/75 border border-slate-800 space-y-3">
+                                    <div class="p-4 rounded-2xl bg-slate-900/85 border border-slate-800 space-y-3">
                                         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                                             <div>
                                                 <div class="flex flex-wrap items-center gap-2">
                                                     <strong class="text-base text-white">${escapeHtml(t.fullName)}</strong>
-                                                    <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${badgeColors[t.status] || badgeColors.PENDING}">${escapeHtml(t.status)}</span>
-                                                    ${t.gdprAccepted ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300">GDPR ✔</span>` : ""}
+                                                    <span class="text-[11px] font-bold px-2 py-0.5 rounded border ${badgeColors[t.status] || badgeColors.PENDING}">${escapeHtml(t.status)}</span>
+                                                    ${t.gdprAccepted ? `<span class="text-[11px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300">GDPR ✔</span>` : ""}
                                                 </div>
                                                 <div class="text-xs text-slate-300 mt-1">
                                                     Email: <strong class="text-sky-300">${escapeHtml(t.email)}</strong> • ${escapeHtml(t.specialty)} • ${escapeHtml(t.school)}
                                                 </div>
                                             </div>
                                             <div class="flex flex-wrap items-center gap-2">
-                                                ${t.status !== "APPROVED" ? `<button onclick="approveOrRejectTeacher('${t.id}', 'APPROVED')" class="btn-secondary text-xs !border-emerald-400/50 !text-emerald-300">✔ Έγκριση</button>` : ""}
+                                                ${t.status !== "APPROVED" ? `<button onclick="approveOrRejectTeacher('${t.id}', 'APPROVED')" class="btn-secondary text-xs !border-emerald-400/40 !text-emerald-300">✔ Έγκριση</button>` : ""}
                                                 ${t.status === "PENDING" ? `<button onclick="approveOrRejectTeacher('${t.id}', 'REJECTED')" class="btn-danger text-xs">✕ Απόρριψη</button>` : ""}
-                                                <button onclick="openAdminEditTeacher('${t.id}')" class="btn-secondary text-xs">🔑 Αλλαγή Στοιχείων / Κωδικού</button>
+                                                <button onclick="openAdminEditTeacher('${t.id}')" class="btn-secondary text-xs">🔑 Αλλαγή Email / Κωδικού</button>
                                                 <button onclick="deleteTeacherAccount('${t.id}')" class="btn-danger text-xs">🗑️ Διαγραφή</button>
                                             </div>
                                         </div>
 
                                         ${isEditing ? `
-                                            <div class="pt-3 border-t border-slate-800 space-y-3 bg-slate-900/80 p-4 rounded-xl">
-                                                <div class="text-xs font-bold text-amber-300 uppercase">Επεξεργασία Στοιχείων &amp; Διαπιστευτηρίων Εκπαιδευτικού</div>
+                                            <div class="pt-3 border-t border-slate-800 space-y-3 bg-slate-950/70 p-4 rounded-xl">
+                                                <div class="text-xs font-bold text-amber-300 uppercase">Επεξεργασία Στοιχείων &amp; Επαναφορά Κωδικού Καθηγητή</div>
                                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                                     <div>
                                                         <label class="block text-xs text-slate-400 mb-1">Ονοματεπώνυμο</label>
@@ -2711,7 +2853,7 @@
                                                     <input id="editTchPw_${t.id}" type="text" placeholder="π.χ. Teacher2026!" class="nexus-input">
                                                 </div>
                                                 <div class="flex gap-2">
-                                                    <button onclick="saveAdminEditedTeacher('${t.id}')" class="btn-primary text-xs">Αποθήκευση &amp; Ενημέρωση με Email</button>
+                                                    <button onclick="saveAdminEditedTeacher('${t.id}')" class="btn-luminous text-xs">Αποθήκευση &amp; Ειδοποίηση Καθηγητή</button>
                                                     <button onclick="openAdminEditTeacher('${t.id}')" class="btn-secondary text-xs">Ακύρωση</button>
                                                 </div>
                                             </div>
@@ -2722,12 +2864,30 @@
                         </div>
                     </div>
 
-                    <!-- 3. Ρυθμίσεις EmailJS, Gemini AI & Cloud -->
                     <div class="glass-panel p-6 space-y-5">
-                        <h3 class="text-lg font-extrabold text-white">⚙️ Ρυθμίσεις Συστήματος, EmailJS (2FA), Gemini AI &amp; Cloud</h3>
+                        <h3 class="text-lg font-extrabold text-white">⚙️ Ρυθμίσεις Live Cloud Sync (Firebase), EmailJS (2FA), Gemini AI &amp; Διαχειριστή</h3>
 
+                        <!-- Live Cloud Sync Section -->
+                        <div class="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-400/35 space-y-3">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <div class="text-xs font-extrabold text-emerald-300 uppercase">☁️ Live Cloud Sync — Firebase Realtime Database</div>
+                                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${cb.cls}">${escapeHtml(cb.text)}</span>
+                            </div>
+                            <p class="text-xs text-slate-300">
+                                Επικολλήστε το URL της Realtime Database (π.χ. <code class="px-1.5 py-0.5 rounded bg-slate-900 text-emerald-300">https://project-id-default-rtdb.europe-west1.firebasedatabase.app</code>) για αυτόματο ζωντανό συγχρονισμό σε όλες τις συσκευές.
+                            </p>
+                            <div class="flex flex-col sm:flex-row gap-2.5">
+                                <input id="admFirebaseInp" type="url" value="${escapeHtml(store.adminConfig.firebaseDbUrl)}" placeholder="https://your-project-default-rtdb.firebaseio.com" class="nexus-input flex-1">
+                                <button type="button" onclick="testAndSyncFirebaseNow()" class="btn-secondary shrink-0">🧪 Έλεγχος Σύνδεσης &amp; Άμεσος Συγχρονισμός</button>
+                            </div>
+                            <div id="firebaseSyncTestStatus">
+                                ${state.cloudSyncStatus === "ERROR" && state.cloudSyncError ? `<div style="padding:10px 14px;border-radius:10px;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.45);color:#fca5a5;font-size:13px;font-weight:600;">❌ ${escapeHtml(state.cloudSyncError)}</div>` : ""}
+                            </div>
+                        </div>
+
+                        <!-- EmailJS Section -->
                         <div class="p-4 rounded-2xl bg-sky-500/10 border border-sky-400/30 space-y-3">
-                            <div class="text-xs font-extrabold text-sky-300 uppercase">📧 Ρυθμίσεις EmailJS για Αποστολή 2FA &amp; Ειδοποιήσεων</div>
+                            <div class="text-xs font-extrabold text-sky-300 uppercase">📧 Ρυθμίσεις EmailJS για Αυτόματη Αποστολή 2FA</div>
                             <p class="text-xs text-slate-300">
                                 Στο EmailJS Template βεβαιωθείτε ότι το πεδίο <strong>To Email</strong> έχει τη μεταβλητή <code class="px-1.5 py-0.5 rounded bg-slate-900 text-amber-300">{{to_email}}</code> και στο σώμα του μηνύματος έχετε <code class="px-1.5 py-0.5 rounded bg-slate-900 text-amber-300">{{otp_code}}</code> ή <code class="px-1.5 py-0.5 rounded bg-slate-900 text-amber-300">{{message}}</code>.
                             </p>
@@ -2758,47 +2918,41 @@
                                 <input id="admNameInp" type="text" value="${escapeHtml(store.adminConfig.adminName)}" class="nexus-input">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-400 mb-1">Email Διαχειριστή (2FA &amp; Ειδοποιήσεις)</label>
+                                <label class="block text-xs font-bold text-slate-400 mb-1">Email Διαχειριστή (για 2FA &amp; Ειδοποιήσεις)</label>
                                 <input id="admEmailInp" type="email" value="${escapeHtml(store.adminConfig.adminEmail)}" class="nexus-input">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-400 mb-1">Σύνδεσμος Προφίλ (Footer)</label>
+                                <label class="block text-xs font-bold text-slate-400 mb-1">Σύνδεσμος Προφίλ (στο όνομα κάτω)</label>
                                 <input id="admCredlyInp" type="url" value="${escapeHtml(store.adminConfig.credlyUrl)}" class="nexus-input">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold text-slate-400 mb-1">Νέος Κωδικός Διαχειριστή</label>
+                                <label class="block text-xs font-bold text-slate-400 mb-1">Νέος Κωδικός Διαχειριστή (προαιρετικό)</label>
                                 <input id="admNewPwInp" type="password" placeholder="Αφήστε κενό αν δεν αλλάζει" class="nexus-input">
                             </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-400 mb-1">Google Gemini API Key</label>
+                            <div class="sm:col-span-2">
+                                <label class="block text-xs font-bold text-slate-400 mb-1">Google Gemini API Key (για AI εργαλεία)</label>
                                 <input id="admGeminiInp" type="password" value="${escapeHtml(store.adminConfig.geminiApiKey)}" placeholder="AIzaSy..." class="nexus-input">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-400 mb-1">Firebase Realtime Database URL</label>
-                                <input id="admFirebaseInp" type="url" value="${escapeHtml(store.adminConfig.firebaseDbUrl)}" placeholder="https://your-project-default-rtdb.firebaseio.com" class="nexus-input">
                             </div>
                         </div>
 
-                        <button onclick="saveAdminSystemConfig()" class="btn-primary">💾 Αποθήκευση Όλων των Ρυθμίσεων</button>
+                        <button onclick="saveAdminSystemConfig()" class="btn-luminous">💾 Αποθήκευση Όλων των Ρυθμίσεων</button>
                     </div>
 
-                    <!-- 4. Αποστολή Άμεσου Email σε Εκπαιδευτικό / Χρήστη -->
                     <div class="glass-panel p-6 space-y-4">
-                        <h3 class="text-lg font-extrabold text-white">✉️ Αποστολή Email μέσω Πλατφόρμας</h3>
+                        <h3 class="text-lg font-extrabold text-white">✉️ Κέντρο Αποστολής Email</h3>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <input id="admCustomMailTo" type="email" placeholder="Email Παραλήπτη" class="nexus-input">
                             <input id="admCustomMailSubj" type="text" placeholder="Θέμα Μηνύματος" class="nexus-input">
                         </div>
                         <textarea id="admCustomMailBody" rows="3" placeholder="Κείμενο email..." class="nexus-input"></textarea>
-                        <button onclick="sendAdminCustomEmail()" class="btn-secondary">Αποστολή Email</button>
+                        <button onclick="sendAdminCustomEmail()" class="btn-secondary">Αποστολή Email μέσω EmailJS</button>
                     </div>
 
-                    <!-- 5. Εισερχόμενα Αιτήματα Υποστήριξης & Αρχείο Καταγραφής Ασφαλείας -->
                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         <div class="glass-panel p-6 space-y-3">
-                            <h3 class="text-base font-extrabold text-white">📥 Αιτήματα Υποστήριξης (${store.supportTickets.length})</h3>
+                            <h3 class="text-base font-extrabold text-white">📥 Εισερχόμενα Αιτήματα Υποστήριξης (${store.supportTickets.length})</h3>
                             ${store.supportTickets.length === 0 ? `<p class="text-xs text-slate-400">Δεν υπάρχουν νέα αιτήματα.</p>` : store.supportTickets.map(t => `
-                                <div class="p-3.5 rounded-xl bg-slate-950/75 border border-slate-800 space-y-1.5">
+                                <div class="p-3.5 rounded-xl bg-slate-900/85 border border-slate-800 space-y-1.5">
                                     <div class="flex items-center justify-between">
                                         <strong class="text-sm text-sky-300">${escapeHtml(t.name)} (${escapeHtml(t.email)})</strong>
                                         <button onclick="deleteSupportTicket('${t.id}')" class="btn-danger text-xs">✕</button>
@@ -2813,8 +2967,8 @@
                             <h3 class="text-base font-extrabold text-white">📜 Αρχείο Καταγραφής Ασφαλείας (Audit Log)</h3>
                             <div class="max-h-64 overflow-y-auto space-y-2">
                                 ${store.auditLogs.slice(0, 25).map(l => `
-                                    <div class="p-2.5 rounded-xl bg-slate-950/75 border border-slate-800 text-xs">
-                                        <span class="text-slate-500 font-mono">${escapeHtml(l.time.slice(0, 19).replace("T", " "))}</span>
+                                    <div class="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800/80 text-xs">
+                                        <span class="text-slate-500">${escapeHtml(l.time.slice(0, 19).replace("T", " "))}</span>
                                         <strong class="text-sky-300 mx-1">[${escapeHtml(l.actor)}]</strong>
                                         <span class="text-slate-300">${escapeHtml(l.action)}</span>
                                     </div>
@@ -2851,7 +3005,7 @@
                             <h3 class="text-lg font-black text-white">${escapeHtml(content.title)}</h3>
                             <button onclick="closeLegalModal()" class="btn-secondary text-xs">✕ Κλείσιμο</button>
                         </div>
-                        <pre class="whitespace-pre-wrap font-sans text-xs sm:text-sm text-slate-300 leading-relaxed bg-slate-950/80 p-4 rounded-xl border border-slate-800 max-h-80 overflow-y-auto">${escapeHtml(content.body)}</pre>
+                        <pre class="whitespace-pre-wrap font-sans text-xs sm:text-sm text-slate-300 leading-relaxed bg-slate-950/75 p-4 rounded-xl border border-slate-800 max-h-80 overflow-y-auto">${escapeHtml(content.body)}</pre>
                     </div>
                 </div>
             `;
@@ -2866,7 +3020,7 @@
                         <button onclick="openLegalModal('privacy')" class="text-sky-400 underline ml-1 font-semibold">Πολιτική Απορρήτου</button> •
                         <button onclick="openLegalModal('cookies')" class="text-sky-400 underline font-semibold">Cookies</button>
                     </div>
-                    <button onclick="acceptCookieConsent()" class="btn-primary text-xs shrink-0 px-5 py-2.5">Αποδοχή</button>
+                    <button onclick="acceptCookieConsent()" class="btn-luminous text-xs shrink-0 px-5 py-2.5">Αποδοχή &amp; Συνέχεια</button>
                 </div>
             `;
         }
@@ -2897,31 +3051,40 @@
 
             const groups = [...new Set(TOOLS.map(t => t.group))];
             const credlyHref = (store.adminConfig?.credlyUrl || "https://www.credly.com/users/konstantinos-dramountanis").trim();
+            const isCloudConnected = Boolean(normalizeFirebaseDbUrl(store.adminConfig?.firebaseDbUrl || ""));
 
             root.innerHTML = `
-                <div class="min-h-screen flex flex-col">
+                <div class="app-entrance min-h-screen flex flex-col">
                     ${renderTopAlertBanner()}
 
-                    <!-- Κορυφαία Μπάρα Πλοήγησης -->
                     <header class="max-w-7xl w-full mx-auto px-4 pt-4 pb-2">
                         <div class="glass-panel px-4 sm:px-6 py-3.5 flex items-center justify-between gap-4">
-                            <div onclick="setTool('dashboard')" class="flex items-center gap-3 cursor-pointer">
-                                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-500 flex items-center justify-center font-editorial font-black text-xl text-slate-950 shadow-lg">
+                            <div onclick="setTool('dashboard')" class="flex items-center gap-3.5 cursor-pointer">
+                                <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-sky-400 via-indigo-500 to-amber-400 flex items-center justify-center text-slate-950 font-black text-xl shadow-lg shadow-sky-500/25">
                                     K
                                 </div>
                                 <div>
-                                    <div class="font-extrabold text-base sm:text-lg tracking-tight text-white">KonStudy Nexus</div>
-                                    <div class="text-[11px] text-slate-400">Α', Β' &amp; Γ' Γενικού Λυκείου • Εκπαιδευτικοί</div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-black text-lg sm:text-xl tracking-tight text-white">KonStudy Nexus</span>
+                                        <span class="hidden sm:inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/35 text-sky-300">ΛΥΚΕΙΟ</span>
+                                    </div>
+                                    <div class="text-[11px] text-slate-400">Ψηφιακή Πύλη Α', Β' &amp; Γ' Γενικού Λυκείου</div>
                                 </div>
                             </div>
 
                             <div class="flex items-center gap-2.5">
+                                ${isCloudConnected ? `
+                                    <span title="Live Cloud Sync" class="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl ${state.cloudSyncStatus === "ERROR" ? "bg-rose-500/15 border border-rose-400/40 text-rose-200" : "bg-emerald-500/15 border border-emerald-400/35 text-emerald-200"} text-[11px] font-bold">
+                                        ${state.cloudSyncStatus === "ERROR" ? "🔴 Cloud Error" : "🟢 Live Sync"}
+                                    </span>
+                                ` : ""}
+
                                 ${state.isSuperAdminAuthenticated ? `
-                                    <span class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-200 text-xs font-bold">
-                                        🛡️ Διαχειριστής
+                                    <span class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 text-xs font-bold">
+                                        🛡️ Super Admin
                                     </span>
                                 ` : state.authenticatedTeacher ? `
-                                    <span class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-bold">
+                                    <span class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-200 text-xs font-bold">
                                         👨‍🏫 ${escapeHtml(state.authenticatedTeacher.fullName)}
                                     </span>
                                 ` : `
@@ -2937,14 +3100,13 @@
                         </div>
                     </header>
 
-                    <!-- Κύριο Περιεχόμενο & Πλαϊνή Πλοήγηση -->
                     <div class="max-w-7xl w-full mx-auto px-4 py-4 flex-1 flex flex-col lg:flex-row gap-6">
-                        <aside class="w-full lg:w-[290px] shrink-0 ${state.mobileMenuOpen ? "block" : "hidden lg:block"}">
+                        <aside class="w-full lg:w-[295px] shrink-0 ${state.mobileMenuOpen ? "block" : "hidden lg:block"}">
                             <div class="glass-panel p-4 lg:sticky lg:top-4 space-y-5">
                                 ${groups.map(grp => {
-                                    const displayGroup = (grp === "ΠΕΡΙΟΧΗ ΕΚΠΑΙΔΕΥΤΙΚΩΝ & AI" && !isTeacherOrAdmin())
+                                    const displayGroup = (grp === "ΕΚΠΑΙΔΕΥΤΙΚΟΙ & AI SUITE" && !isTeacherOrAdmin())
                                         ? "ΠΕΡΙΟΡΙΣΜΕΝΗ ΠΡΟΣΒΑΣΗ"
-                                        : (grp === "ΠΕΡΙΟΧΗ ΕΚΠΑΙΔΕΥΤΙΚΩΝ & AI" ? "ΕΚΠΑΙΔΕΥΤΙΚΟΙ & AI SUITE" : grp);
+                                        : grp;
                                     return `
                                     <div>
                                         <div class="px-2.5 mb-2 text-[10px] font-extrabold tracking-wider uppercase text-slate-400">
@@ -2953,25 +3115,23 @@
                                         <div class="space-y-1">
                                             ${TOOLS.filter(t => t.group === grp).map(t => {
                                                 const active = state.activeTool === t.id;
+                                                const locked = (t.access === "TEACHER" && !isTeacherOrAdmin()) || (t.access === "ADMIN" && !state.isSuperAdminAuthenticated);
                                                 const isTeacherRestricted = t.access === "TEACHER" && !isTeacherOrAdmin();
-                                                const locked = isTeacherRestricted || (t.access === "ADMIN" && !state.isSuperAdminAuthenticated);
-                                                const displayIcon = isTeacherRestricted ? "🔒" : t.icon;
-                                                const displayLabel = isTeacherRestricted
-                                                    ? "Κλειδωμένο"
-                                                    : (t.id === "teacherAuth" ? "Είσοδος / Εγγραφή (2FA)" : t.label);
+                                                const visibleIcon = isTeacherRestricted ? "🔒" : t.icon;
+                                                const visibleLabel = isTeacherRestricted ? "Κλειδωμένο" : t.label;
                                                 return `
-                                                    <button onclick="setTool('${t.id}')" class="nav-item ${active ? "active" : ""}">
+                                                    <button onclick="setTool('${t.id}')" class="nav-item ${active ? "active" : ""} ${isTeacherRestricted ? "opacity-75" : ""}">
                                                         <span class="flex items-center gap-2.5 truncate">
-                                                            <span>${displayIcon}</span>
-                                                            <span class="truncate">${escapeHtml(displayLabel)}</span>
+                                                            <span class="text-base">${visibleIcon}</span>
+                                                            <span class="truncate">${escapeHtml(visibleLabel)}</span>
                                                         </span>
-                                                        ${locked ? `<span class="text-xs text-slate-500">🔒</span>` : ""}
+                                                        ${locked ? `<span class="text-[11px] opacity-60">🔒</span>` : ""}
                                                     </button>
                                                 `;
                                             }).join("")}
                                         </div>
                                     </div>
-                                    `;
+                                `;
                                 }).join("")}
                             </div>
                         </aside>
@@ -2981,7 +3141,6 @@
                         </main>
                     </div>
 
-                    <!-- Υποσέλιδο (Footer) -->
                     <footer class="max-w-7xl w-full mx-auto px-4 pt-4 pb-8">
                         <div class="glass-panel px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-400">
                             <div class="flex flex-wrap items-center justify-center sm:justify-start gap-3">
@@ -3012,13 +3171,31 @@
         }
 
         // =========================================================================
-        // 10. ΑΡΧΙΚΟΠΟΙΗΣΗ & ΠΑΡΑΚΟΛΟΥΘΗΣΗ ΑΔΡΑΝΕΙΑΣ
+        // 10. ΑΡΧΙΚΟΠΟΙΗΣΗ, LIVE CLOUD SYNC LOOP & ΠΑΡΑΚΟΛΟΥΘΗΣΗ ΑΔΡΑΝΕΙΑΣ
         // =========================================================================
         window.addEventListener("DOMContentLoaded", () => {
             loadLocalCache();
             restoreSessionState();
             render();
-            pullFromFirebaseCloud();
+            pullFromFirebaseCloud(true);
+
+            setInterval(() => {
+                if (normalizeFirebaseDbUrl(store.adminConfig?.firebaseDbUrl || "")) {
+                    pullFromFirebaseCloud(false);
+                }
+            }, LIVE_SYNC_INTERVAL_MS);
+
+            document.addEventListener("visibilitychange", () => {
+                if (document.visibilityState === "visible" && normalizeFirebaseDbUrl(store.adminConfig?.firebaseDbUrl || "")) {
+                    pullFromFirebaseCloud(true);
+                }
+            });
+
+            window.addEventListener("focus", () => {
+                if (normalizeFirebaseDbUrl(store.adminConfig?.firebaseDbUrl || "")) {
+                    pullFromFirebaseCloud(false);
+                }
+            });
 
             ["click", "keydown", "mousemove", "touchstart"].forEach(evt => {
                 window.addEventListener(evt, () => {
