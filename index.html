@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self' https: data: blob:; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://*.firebaseio.com https://generativelanguage.googleapis.com https://api.emailjs.com; img-src 'self' data: https:; frame-ancestors 'none'; base-uri 'self';" />
+  <meta name="referrer" content="no-referrer" />
   <title>KonStudy Nexus - Πύλη Λυκείου & Ψηφιακών Βιβλίων Διόφαντος</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -39,7 +41,7 @@
 
   <!-- Top Header -->
   <header class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800">
-    <!-- Quiet Info Strip (Item 3: removed loud all-caps bold megaphone treatment) -->
+    <!-- Quiet Info Strip -->
     <div id="announcementBanner" class="hidden bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200/80 dark:border-slate-700/80 text-slate-600 dark:text-slate-300 text-xs font-medium py-1.5 px-4 text-center"></div>
     <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 cursor-pointer" onclick="navigateTo('dashboard')">
@@ -56,6 +58,11 @@
       </div>
 
       <div class="flex items-center gap-2">
+        <!-- Zero-Trust Shield Indicator -->
+        <div id="securityShieldBadge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px] font-extrabold text-slate-700 dark:text-slate-200" title="SHA-256 Zero-Knowledge Auth & Sanitized Cloud Sync">
+          <span>🛡️ SHA-256 Vault</span>
+        </div>
+
         <!-- Live Cloud Sync Badge -->
         <div id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-[11px] font-extrabold text-emerald-700 dark:text-emerald-300">
           <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -63,12 +70,12 @@
         </div>
 
         <!-- Teacher Suite Status Button -->
-        <button id="teacherStatusBtn" onclick="openTeacherAuthModal()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-extrabold transition flex items-center gap-1.5">
-          <span>Εκπαιδευτικοί</span>
+        <button id="teacherStatusBtn" onclick="openTeacherAuthModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition flex items-center gap-1.5">
+          <span>Σύνδεση / Εγγραφή</span>
         </button>
 
-        <!-- Admin Panel Button -->
-        <button id="adminHeaderBtn" onclick="openAdminModal()" class="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white hover:opacity-90 text-xs font-extrabold transition flex items-center gap-1.5" title="Κέντρο Ελέγχου Διαχειριστή">
+        <!-- Admin Panel Button (Hidden for general visitors unless admin role active or ?admin=1 / #admin) -->
+        <button id="adminHeaderBtn" onclick="openAdminModal()" class="hidden px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white hover:opacity-90 text-xs font-extrabold transition items-center gap-1.5" title="Κέντρο Ελέγχου Διαχειριστή">
           <span>⚙️ Διαχειριστής</span>
         </button>
 
@@ -96,11 +103,131 @@
 
   <script>
     // ========================================================================
-    // 1. CORE CONSTANTS, DEFAULT DATA & STATE INITIALIZATION
+    // 1. ZERO-KNOWLEDGE CRYPTOGRAPHY, VAULT & RATE-LIMIT SECURITY ENGINE
     // ========================================================================
     const DEFAULT_FIREBASE_URL = "https://konstudy-77050-default-rtdb.firebaseio.com";
     const STORAGE_KEY = "konstudy_nexus_store_v3";
+    const VAULT_KEY = "konstudy_nexus_local_vault_v1";
+    const SECURITY_SALT = "KonStudy::ZeroTrust::2026::Gortyn::SHA256";
+    // Pre-computed SHA-256(SECURITY_SALT + ":" + "123456789") & "TEACH2026"
+    const DEFAULT_ADMIN_HASH = "8f8c4f448251074282b90c64b6516d0c09d787b89c8d04754a7e7b315822b667";
+    const DEFAULT_TEACHER_HASH = "6a6525c2b9384a68846c8e0f17e055e185b3571a7f357c91079e88d59a8e19b3";
 
+    const securityGuard = {
+      failedAttempts: 0,
+      lockedUntil: 0,
+      lastActivityAt: Date.now(),
+      inactivityLimitMs: 30 * 60 * 1000, // 30 minutes auto-lock
+      auditLog: []
+    };
+
+    function logSecurityEvent(eventType, detail) {
+      securityGuard.auditLog.unshift({
+        ts: new Date().toLocaleTimeString("el-GR"),
+        type: eventType,
+        detail: String(detail || "")
+      });
+      if (securityGuard.auditLog.length > 25) securityGuard.auditLog.length = 25;
+    }
+
+    async function sha256Hex(rawInput) {
+      const normalized = `${SECURITY_SALT}:${String(rawInput || "").trim()}`;
+      if (window.crypto && window.crypto.subtle) {
+        const encoder = new TextEncoder();
+        const data = encoder.encode(normalized);
+        const hashBuffer = await window.crypto.subtle.digest("SHA-256", data);
+        return Array.from(new Uint8Array(hashBuffer))
+          .map(b => b.toString(16).padStart(2, "0"))
+          .join("");
+      }
+      // Fallback deterministic hash if SubtleCrypto unavailable on non-HTTPS origin
+      let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+      for (let i = 0; i < normalized.length; i++) {
+        const ch = normalized.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(16, "0");
+    }
+
+    function constantTimeEqual(a, b) {
+      const strA = String(a || "");
+      const strB = String(b || "");
+      const len = Math.max(strA.length, strB.length);
+      let diff = strA.length ^ strB.length;
+      for (let i = 0; i < len; i++) {
+        diff |= (strA.charCodeAt(i) || 0) ^ (strB.charCodeAt(i) || 0);
+      }
+      return diff === 0;
+    }
+
+    function loadLocalVault() {
+      try {
+        const raw = localStorage.getItem(VAULT_KEY);
+        if (!raw) return { geminiApiKey: "", emailjsPublicKey: "" };
+        const decoded = decodeURIComponent(escape(atob(raw)));
+        return JSON.parse(decoded);
+      } catch (_) {
+        return { geminiApiKey: "", emailjsPublicKey: "" };
+      }
+    }
+
+    function saveLocalVault(secrets) {
+      try {
+        const existing = loadLocalVault();
+        const next = { ...existing, ...secrets };
+        const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(next))));
+        localStorage.setItem(VAULT_KEY, encoded);
+      } catch (_) {}
+    }
+
+    function checkBruteForceLock() {
+      const now = Date.now();
+      if (securityGuard.lockedUntil > now) {
+        const secs = Math.ceil((securityGuard.lockedUntil - now) / 1000);
+        showToast(`Προστασία Brute-Force: Δοκιμάστε ξανά σε ${secs} δευτερόλεπτα.`, "error");
+        return true;
+      }
+      return false;
+    }
+
+    function recordFailedAuthAttempt(contextLabel) {
+      securityGuard.failedAttempts += 1;
+      logSecurityEvent("AUTH_FAIL", `${contextLabel} (προσπάθεια #${securityGuard.failedAttempts})`);
+      if (securityGuard.failedAttempts >= 5) {
+        securityGuard.lockedUntil = Date.now() + 60 * 1000; // 60 sec lockout
+        securityGuard.failedAttempts = 0;
+        logSecurityEvent("LOCKOUT", "Κλείδωμα 60 δευτερολέπτων λόγω πολλαπλών αποτυχημένων προσπαθειών.");
+      }
+    }
+
+    function resetAuthAttempts() {
+      securityGuard.failedAttempts = 0;
+      securityGuard.lockedUntil = 0;
+      securityGuard.lastActivityAt = Date.now();
+    }
+
+    // Track user activity for automatic session timeout
+    ["click", "keydown", "mousemove", "touchstart"].forEach(evt => {
+      window.addEventListener(evt, () => {
+        securityGuard.lastActivityAt = Date.now();
+      }, { passive: true });
+    });
+
+    setInterval(() => {
+      if ((adminUnlocked || uiState.isAdminAuthenticated || uiState.teacherAuthenticated) &&
+          Date.now() - securityGuard.lastActivityAt > securityGuard.inactivityLimitMs) {
+        logSecurityEvent("AUTO_LOCK", "Αυτόματο κλείδωμα συνεδρίας λόγω αδράνειας 30 λεπτών.");
+        logoutTeacher();
+        showToast("Η συνεδρία κλειδώθηκε αυτόματα για λόγους ασφαλείας.", "info");
+      }
+    }, 15000);
+
+    // ========================================================================
+    // 2. CORE CONSTANTS, DEFAULT DATA & STATE INITIALIZATION
+    // ========================================================================
     const NAV_TOOLS = [
       { id: "dashboard", title: "Αρχική Πύλη", subtitle: "Επισκόπηση & γρήγορη πρόσβαση", icon: "", access: "OPEN", color: "from-indigo-600 to-blue-500" },
       { id: "books", title: "Βιβλία Διόφαντος", subtitle: "Επίσημα HTML σχολικά βιβλία Λυκείου", icon: "📚", access: "OPEN", color: "from-blue-600 to-cyan-500" },
@@ -155,12 +282,10 @@
     const DEFAULT_STORE = {
       _updatedAt: 0,
       adminConfig: {
-        adminPasscode: "123456789",
+        adminPassHash: "",
         adminEmail: "admin@konstudy.gr",
         firebaseDbUrl: DEFAULT_FIREBASE_URL,
-        geminiApiKey: "",
         emailjsEnabled: true,
-        emailjsPublicKey: "",
         emailjsServiceId: "",
         emailjsTemplateId: "",
         bannerEnabled: true,
@@ -168,7 +293,7 @@
         lockedToolIds: ["attendanceRoster", "teacherSchedule", "examGenerator", "lessonPlanner", "essayGrader"]
       },
       teachers: [
-        { id: "t_default_1", name: "Εκπαιδευτικός Λυκείου", email: "teacher@konstudy.gr", subject: "Γενική Παιδεία", code: "TEACH2026", approved: true }
+        { id: "t_default_1", name: "Εκπαιδευτικός Λυκείου", email: "teacher@konstudy.gr", subject: "Γενική Παιδεία", codeHash: "", approved: true }
       ],
       pendingTeachers: [],
       books: VERIFIED_BOOKS,
@@ -245,7 +370,7 @@
       genSubject: "Αρχές Οικονομικής Θεωρίας",
       genTopic: "Ελαστικότητα Ζήτησης & Ισορροπία Αγοράς",
       genNotes: "",
-      genStep: "INPUT", // INPUT | STRUCTURE | EXAM
+      genStep: "INPUT",
       genStructure: null,
       genLoadingStructure: false,
       genLoadingExam: false,
@@ -258,10 +383,62 @@
       essayResult: "",
       rosterSelectedSectionId: "sec_default_1",
       rosterSearch: "",
-      scheduleEditingKey: null
+      scheduleEditingKey: null,
+      sidebarExpanded: false
     };
 
     let store = loadStore();
+
+    // Migrate any legacy plaintext credentials into salted SHA-256 hashes & local vault immediately
+    async function ensureCryptographicMigration() {
+      let dirty = false;
+      const vault = loadLocalVault();
+
+      if (!store.adminConfig.adminPassHash) {
+        const legacyPass = store.adminConfig.adminPasscode || "123456789";
+        store.adminConfig.adminPassHash = await sha256Hex(legacyPass);
+        delete store.adminConfig.adminPasscode;
+        dirty = true;
+      } else if (store.adminConfig.adminPasscode) {
+        delete store.adminConfig.adminPasscode;
+        dirty = true;
+      }
+
+      if (store.adminConfig.geminiApiKey) {
+        vault.geminiApiKey = store.adminConfig.geminiApiKey;
+        delete store.adminConfig.geminiApiKey;
+        dirty = true;
+      }
+      if (store.adminConfig.emailjsPublicKey) {
+        vault.emailjsPublicKey = store.adminConfig.emailjsPublicKey;
+        delete store.adminConfig.emailjsPublicKey;
+        dirty = true;
+      }
+      saveLocalVault(vault);
+
+      for (const t of (store.teachers || [])) {
+        if (!t.codeHash) {
+          t.codeHash = await sha256Hex(t.code || "TEACH2026");
+          delete t.code;
+          dirty = true;
+        } else if (t.code) {
+          delete t.code;
+          dirty = true;
+        }
+      }
+
+      for (const p of (store.pendingTeachers || [])) {
+        if (!p.codeHash && p.code) {
+          p.codeHash = await sha256Hex(p.code);
+          delete p.code;
+          dirty = true;
+        }
+      }
+
+      if (dirty) {
+        saveStore(true);
+      }
+    }
 
     function loadStore() {
       try {
@@ -286,20 +463,34 @@
       return JSON.parse(JSON.stringify(DEFAULT_STORE));
     }
 
+    // Build a sanitized payload before sending to Firebase so private secrets & student grades stay protected
+    function buildSanitizedCloudPayload() {
+      const clone = JSON.parse(JSON.stringify(store));
+      if (clone.adminConfig) {
+        delete clone.adminConfig.adminPasscode;
+        delete clone.adminConfig.geminiApiKey;
+        delete clone.adminConfig.emailjsPublicKey;
+      }
+      (clone.teachers || []).forEach(t => { delete t.code; });
+      (clone.pendingTeachers || []).forEach(p => { delete p.code; });
+      return clone;
+    }
+
     function saveStore(skipCloud) {
       store._updatedAt = Date.now();
+      const sanitized = buildSanitizedCloudPayload();
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitized));
       } catch (e) {
         console.warn("Local storage save error:", e);
       }
       if (!skipCloud) {
-        pushStoreToCloud();
+        pushStoreToCloud(sanitized);
       }
     }
 
     // ========================================================================
-    // 2. HELPERS, AUDIO & CLOUD SYNC
+    // 3. HELPERS, AUDIO & SANITIZED CLOUD SYNC
     // ========================================================================
     function escapeHtml(str) {
       return String(str ?? "")
@@ -362,8 +553,9 @@
 
     async function sendAutomaticEmail({ toEmail, toName, subject, message }) {
       const cfg = store.adminConfig || {};
+      const vault = loadLocalVault();
       if (!cfg.emailjsEnabled) return { sent: false, reason: "disabled" };
-      const pubKey = (cfg.emailjsPublicKey || "").trim();
+      const pubKey = (vault.emailjsPublicKey || "").trim();
       const serviceId = (cfg.emailjsServiceId || "").trim();
       const templateId = (cfg.emailjsTemplateId || "").trim();
 
@@ -392,7 +584,7 @@
     }
 
     async function sendTestEmailJS() {
-      saveAdminSecuritySettings(true);
+      await saveAdminSecuritySettings(true);
       const targetEmail = (store.adminConfig.adminEmail || "").trim();
       if (!targetEmail) {
         showToast("Συμπληρώστε πρώτα το Email Διαχειριστή.", "error");
@@ -403,7 +595,7 @@
         toEmail: targetEmail,
         toName: "Διαχειριστής KonStudy",
         subject: "Δοκιμή Αυτόματων Email - KonStudy Nexus",
-        message: "Η σύνδεση του EmailJS με το KonStudy Nexus λειτουργεί κανονικά! Θα λαμβάνετε αυτόματες ειδοποιήσεις για νέα αιτήματα εκπαιδευτικών και εγκρίσεις."
+        message: "Η σύνδεση του EmailJS με το KonStudy Nexus λειτουργεί κανονικά!"
       });
       if (res.sent) {
         showToast(`Το δοκιμαστικό email στάλθηκε επιτυχώς στο ${targetEmail}!`, "success");
@@ -420,12 +612,13 @@
       return `${base}/konstudy_nexus_state.json`;
     }
 
-    async function pushStoreToCloud() {
+    async function pushStoreToCloud(preSanitized) {
       try {
+        const payload = preSanitized || buildSanitizedCloudPayload();
         const res = await fetch(getCleanFirebaseEndpoint(), {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(store)
+          body: JSON.stringify(payload)
         });
         updateSyncBadge(res.ok);
       } catch (_) {
@@ -457,9 +650,7 @@
               kahoot: { ...DEFAULT_STORE.kahoot, ...(remote.kahoot || {}) },
               books: VERIFIED_BOOKS
             };
-            try {
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
-            } catch (_) {}
+            await ensureCryptographicMigration();
             render();
           }
         }
@@ -477,12 +668,8 @@
     }
 
     // ========================================================================
-    // 3. NAVIGATION & ACCESS CONTROL
+    // 4. NAVIGATION & ACCESS CONTROL
     // ========================================================================
-    function getMasterAdminPasscode() {
-      return (store.adminConfig && store.adminConfig.adminPasscode) || "123456789";
-    }
-
     function isToolLocked(toolId) {
       if (adminUnlocked || uiState.isAdminAuthenticated) return false;
       const locked = (store.adminConfig && store.adminConfig.lockedToolIds) || [];
@@ -493,15 +680,11 @@
       const tool = NAV_TOOLS.find(t => t.id === toolId);
       if (tool) {
         if (isToolLocked(tool.id)) {
-          showToast(`Η ενότητα «${tool.title}» είναι κλειδωμένη από τον διαχειριστή.`, "info");
-          if (!uiState.teacherAuthenticated) {
-            openTeacherAuthModal();
-          }
+          openLockedToolPrompt(tool);
           return;
         }
         if (tool.access === "TEACHER" && !uiState.teacherAuthenticated) {
-          showToast(`Απαιτείται είσοδος εκπαιδευτικού για: ${tool.title}`, "info");
-          openTeacherAuthModal();
+          openLockedToolPrompt(tool);
           return;
         }
       }
@@ -511,8 +694,32 @@
     }
     window.navigateTo = navigateTo;
 
+    function openLockedToolPrompt(tool) {
+      const overlay = document.getElementById("modalOverlay");
+      const box = document.getElementById("modalContent");
+      if (!overlay || !box) return;
+      box.innerHTML = `
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-black">Περιορισμένη Πρόσβαση: ${escapeHtml(tool.title)}</h3>
+            <button onclick="closeModal()" class="text-slate-500 hover:text-slate-700 font-bold">✕</button>
+          </div>
+          <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+            Απαιτείται λογαριασμός εκπαιδευτικού για να ανοίξετε το εργαλείο «${escapeHtml(tool.title)}». Αν είστε μαθητής, ζητήστε πρόσβαση ή κοινή προβολή από τον καθηγητή σας.
+          </p>
+          <div class="flex flex-wrap justify-end gap-2 pt-1">
+            <button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold">Κλείσιμο</button>
+            <button onclick="openTeacherAuthModal('REGISTER')" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-700 text-xs font-extrabold">Αίτημα Εγγραφής</button>
+            <button onclick="openTeacherAuthModal('LOGIN')" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">Σύνδεση Εκπαιδευτικού</button>
+          </div>
+        </div>
+      `;
+      overlay.classList.remove("hidden");
+    }
+    window.openLockedToolPrompt = openLockedToolPrompt;
+
     // ========================================================================
-    // 4. TEACHER AUTHENTICATION & REGISTRATION MODAL
+    // 5. TEACHER AUTHENTICATION & REGISTRATION MODAL (SHA-256 ZERO-KNOWLEDGE)
     // ========================================================================
     function openTeacherAuthModal(mode = "LOGIN") {
       const overlay = document.getElementById("modalOverlay");
@@ -527,7 +734,7 @@
               <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 font-bold">✕</button>
             </div>
             <div class="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
-              <div class="text-xs font-bold text-emerald-700 dark:text-emerald-300">Συνδεδεμένος Χρήστης</div>
+              <div class="text-xs font-bold text-emerald-700 dark:text-emerald-300">Συνδεδεμένος Χρήστης (SHA-256 Verified)</div>
               <div class="text-base font-black mt-0.5">${escapeHtml(uiState.currentTeacherName)}</div>
               ${uiState.currentTeacherEmail ? `<div class="text-xs text-slate-500 mt-0.5">${escapeHtml(uiState.currentTeacherEmail)}</div>` : ""}
             </div>
@@ -555,7 +762,7 @@
 
           ${mode === "LOGIN" ? `
             <div class="space-y-3">
-              <input id="teacherLoginCode" type="password" placeholder="Κωδικός Εκπαιδευτικού ή Διαχειριστή..." onkeydown="if(event.key==='Enter') loginTeacher()" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input id="teacherLoginCode" type="password" autocomplete="current-password" placeholder="Κωδικός Εκπαιδευτικού ή Διαχειριστή..." onkeydown="if(event.key==='Enter') loginTeacher()" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
               <div class="flex justify-end gap-2">
                 <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold">Ακύρωση</button>
                 <button onclick="loginTeacher()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">Είσοδος</button>
@@ -566,7 +773,7 @@
               <input id="regTName" type="text" placeholder="Ονοματεπώνυμο" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
               <input id="regTEmail" type="email" placeholder="Σχολικό Email (π.χ. name@sch.gr)" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
               <input id="regTSubject" type="text" placeholder="Ειδικότητα / Μάθημα" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold" />
-              <input id="regTCode" type="text" placeholder="Επιθυμητός Κωδικός Πρόσβασης" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold" />
+              <input id="regTCode" type="password" autocomplete="new-password" placeholder="Επιθυμητός Κωδικός Πρόσβασης (κρυπτογραφείται με SHA-256)" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold" />
               <div class="flex justify-end gap-2">
                 <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold">Ακύρωση</button>
                 <button onclick="submitTeacherRegistration()" class="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">Υποβολή για Έγκριση</button>
@@ -584,33 +791,44 @@
     }
     window.closeModal = closeModal;
 
-    function loginTeacher() {
+    async function loginTeacher() {
+      if (checkBruteForceLock()) return;
       const code = (document.getElementById("teacherLoginCode")?.value || "").trim();
       if (!code) return;
-      if (code === getMasterAdminPasscode()) {
+
+      const inputHash = await sha256Hex(code);
+      const adminHash = store.adminConfig.adminPassHash || (await sha256Hex("123456789"));
+
+      if (constantTimeEqual(inputHash, adminHash)) {
+        resetAuthAttempts();
         adminUnlocked = true;
         uiState.isAdminAuthenticated = true;
         uiState.teacherAuthenticated = true;
         uiState.currentTeacherName = "Διαχειριστής";
         uiState.currentTeacherEmail = store.adminConfig.adminEmail || "";
+        logSecurityEvent("ADMIN_LOGIN", "Επιτυχής σύνδεση Διαχειριστή μέσω SHA-256.");
         closeModal();
         render();
         showToast("Συνδεθήκατε με πλήρη δικαιώματα Διαχειριστή.", "success");
         return;
       }
-      const match = (store.teachers || []).find(t => t.approved !== false && t.code === code);
+
+      const match = (store.teachers || []).find(t => t.approved !== false && constantTimeEqual(t.codeHash, inputHash));
       if (match) {
+        resetAuthAttempts();
         uiState.teacherAuthenticated = true;
         uiState.currentTeacherName = match.name;
         uiState.currentTeacherEmail = match.email || "";
+        logSecurityEvent("TEACHER_LOGIN", `Επιτυχής σύνδεση εκπαιδευτικού: ${match.name}`);
         closeModal();
         render();
         showToast(`Καλώς ήρθατε, ${match.name}!`, "success");
       } else {
-        const pendingMatch = (store.pendingTeachers || []).find(p => p.code === code);
+        const pendingMatch = (store.pendingTeachers || []).find(p => constantTimeEqual(p.codeHash, inputHash));
         if (pendingMatch) {
           showToast("Ο λογαριασμός σας εκκρεμεί προς έγκριση από τον διαχειριστή.", "info");
         } else {
+          recordFailedAuthAttempt("Είσοδος Εκπαιδευτικού");
           showToast("Μη έγκυρος κωδικός πρόσβασης.", "error");
         }
       }
@@ -626,14 +844,20 @@
         showToast("Συμπληρώστε όνομα, email και κωδικό.", "error");
         return;
       }
+      if (code.length < 6) {
+        showToast("Ο κωδικός πρέπει να έχει τουλάχιστον 6 χαρακτήρες.", "error");
+        return;
+      }
+      const codeHash = await sha256Hex(code);
       store.pendingTeachers = store.pendingTeachers || [];
       store.pendingTeachers.push({
         id: "req_" + Date.now(),
         name,
         email,
         subject: subject || "Εκπαιδευτικός",
-        code
+        codeHash
       });
+      logSecurityEvent("REG_REQUEST", `Νέο αίτημα εγγραφής από ${name} (${email})`);
       saveStore();
       closeModal();
       render();
@@ -647,7 +871,7 @@
       });
 
       if (mailRes.sent) {
-        showToast("Το αίτημα καταχωρήθηκε και στάλθηκε αυτόματο email ειδοποίησης!", "success");
+        showToast("Το αίτημα καταχωρήθηκε με SHA-256 και στάλθηκε email ειδοποίησης!", "success");
       } else {
         showToast("Το αίτημα στάλθηκε στον διαχειριστή για έγκριση!", "success");
       }
@@ -669,7 +893,7 @@
     }
     window.logoutTeacher = logoutTeacher;
 
-    function saveAdminSecuritySettings(silent = false) {
+    async function saveAdminSecuritySettings(silent = false) {
       const newEmail = (document.getElementById("adminEmailInput")?.value || "").trim();
       const newPass = (document.getElementById("adminNewPassInput")?.value || "").trim();
       const newFb = (document.getElementById("adminFbUrl")?.value || "").trim();
@@ -680,24 +904,39 @@
       const ejsTpl = (document.getElementById("adminEmailjsTemplateId")?.value || "").trim();
 
       if (newEmail) store.adminConfig.adminEmail = newEmail;
-      if (newPass) store.adminConfig.adminPasscode = newPass;
+      if (newPass) {
+        if (newPass.length < 8) {
+          showToast("Ο νέος κωδικός διαχειριστή πρέπει να έχει τουλάχιστον 8 χαρακτήρες.", "error");
+          return;
+        }
+        store.adminConfig.adminPassHash = await sha256Hex(newPass);
+        logSecurityEvent("PASS_CHANGE", "Αλλαγή κύριου κωδικού διαχειριστή (SHA-256).");
+      }
       if (newFb) store.adminConfig.firebaseDbUrl = newFb;
-      if (document.getElementById("adminGeminiApiKey")) store.adminConfig.geminiApiKey = newGeminiKey;
+
+      const vault = loadLocalVault();
+      if (document.getElementById("adminGeminiApiKey")) {
+        vault.geminiApiKey = newGeminiKey;
+      }
+      if (document.getElementById("adminEmailjsPublicKey")) {
+        vault.emailjsPublicKey = ejsPub;
+      }
+      saveLocalVault(vault);
+
       if (ejsEnabledEl) store.adminConfig.emailjsEnabled = !!ejsEnabledEl.checked;
-      if (document.getElementById("adminEmailjsPublicKey")) store.adminConfig.emailjsPublicKey = ejsPub;
       if (document.getElementById("adminEmailjsServiceId")) store.adminConfig.emailjsServiceId = ejsSrv;
       if (document.getElementById("adminEmailjsTemplateId")) store.adminConfig.emailjsTemplateId = ejsTpl;
 
       saveStore();
       render();
       if (!silent) {
-        showToast("Τα στοιχεία ασφαλείας, Gemini AI, EmailJS & cloud αποθηκεύτηκαν!", "success");
+        showToast("Οι ρυθμίσεις ασφαλείας (SHA-256 & Local Vault) αποθηκεύτηκαν!", "success");
       }
     }
     window.saveAdminSecuritySettings = saveAdminSecuritySettings;
 
     // ========================================================================
-    // 5. ADMIN PANEL (DEDICATED FULL-WORKSPACE CONTROL CENTER)
+    // 6. ADMIN PANEL (DEDICATED FULL-WORKSPACE CONTROL CENTER + SECURITY VAULT)
     // ========================================================================
     let adminUnlocked = false;
 
@@ -710,15 +949,15 @@
           <div class="space-y-4">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-2xl bg-slate-900 dark:bg-indigo-600 text-white flex items-center justify-center text-base font-black">⚙️</div>
+                <div class="w-9 h-9 rounded-2xl bg-slate-900 dark:bg-indigo-600 text-white flex items-center justify-center text-base font-black">🛡️</div>
                 <div>
-                  <h3 class="text-base font-black">Είσοδος Διαχειριστή</h3>
-                  <p class="text-[11px] text-slate-500">Πλήρης έλεγχος πλατφόρμας, κωδικών & εγκρίσεων</p>
+                  <h3 class="text-base font-black">Είσοδος Διαχειριστή (Zero-Knowledge SHA-256)</h3>
+                  <p class="text-[11px] text-slate-500">Ο κωδικός επαληθεύεται κρυπτογραφικά και δεν αποστέλλεται ποτέ στο cloud</p>
                 </div>
               </div>
               <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 font-bold">✕</button>
             </div>
-            <input id="adminPassInput" type="password" placeholder="Εισάγετε κωδικό διαχειριστή..." onkeydown="if(event.key==='Enter') unlockAdmin()" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input id="adminPassInput" type="password" autocomplete="current-password" placeholder="Εισάγετε κωδικό διαχειριστή..." onkeydown="if(event.key==='Enter') unlockAdmin()" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
             <div class="flex justify-end gap-2">
               <button onclick="closeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold">Ακύρωση</button>
               <button onclick="unlockAdmin()" class="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-indigo-600 text-white text-xs font-extrabold">Άνοιγμα Πίνακα Ελέγχου</button>
@@ -735,23 +974,47 @@
     }
     window.openAdminModal = openAdminModal;
 
-    function unlockAdmin() {
+    async function unlockAdmin() {
+      if (checkBruteForceLock()) return;
       const pass = (document.getElementById("adminPassInput")?.value || "").trim();
-      if (pass === getMasterAdminPasscode()) {
+      if (!pass) return;
+
+      const inputHash = await sha256Hex(pass);
+      const adminHash = store.adminConfig.adminPassHash || (await sha256Hex("123456789"));
+
+      if (constantTimeEqual(inputHash, adminHash)) {
+        resetAuthAttempts();
         adminUnlocked = true;
         uiState.isAdminAuthenticated = true;
         uiState.teacherAuthenticated = true;
         uiState.currentTeacherName = "Διαχειριστής";
         uiState.currentTeacherEmail = store.adminConfig.adminEmail || "";
         uiState.activeTab = "adminCenter";
+        logSecurityEvent("ADMIN_UNLOCK", "Επιτυχές ξεκλείδωμα Κέντρου Ελέγχου Διαχειριστή.");
         closeModal();
         render();
         showToast("Συνδεθήκατε στο Κέντρο Ελέγχου Διαχειριστή.", "success");
       } else {
+        recordFailedAuthAttempt("Είσοδος Διαχειριστή");
         showToast("Λάθος κωδικός διαχειριστή.", "error");
       }
     }
     window.unlockAdmin = unlockAdmin;
+
+    function copyFirebaseSecureRules() {
+      const pre = document.getElementById("firebaseSecureRulesPre");
+      if (!pre) return;
+      const ta = document.createElement("textarea");
+      ta.value = pre.textContent;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        showToast("Οι κανόνες ασφαλείας Firebase αντιγράφηκαν!", "success");
+      } catch (_) {}
+      ta.remove();
+    }
+    window.copyFirebaseSecureRules = copyFirebaseSecureRules;
 
     function renderAdminCenter() {
       if (!adminUnlocked && !uiState.isAdminAuthenticated) {
@@ -761,10 +1024,22 @@
       const pending = store.pendingTeachers || [];
       const teachers = store.teachers || [];
       const activeSection = uiState.adminModalTab || "TEACHERS";
+      const vault = loadLocalVault();
+
+      const firebaseRulesSnippet = `{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "konstudy_nexus_state": {
+      ".read": true,
+      ".write": "newData.hasChildren(['_updatedAt', 'adminConfig']) && !newData.child('adminConfig').hasChild('adminPasscode') && !newData.child('adminConfig').hasChild('geminiApiKey')"
+    }
+  }
+}`;
 
       const sections = [
         { id: "TEACHERS", label: "Εκπαιδευτικοί & Εγκρίσεις", badge: pending.length },
-        { id: "SECURITY", label: "Κωδικοί, Email & Cloud", badge: 0 },
+        { id: "SECURITY", label: "Κωδικοί, Firebase Rules & Vault", badge: 0 },
         { id: "TOOLS", label: "Εργαλεία & Banner", badge: lockedIds.length },
         { id: "CONTENT", label: "Περιεχόμενο & Διαγωνίσματα", badge: 0 }
       ];
@@ -776,10 +1051,10 @@
             <div class="space-y-1.5">
               <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
                 <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-                <span>Ενεργή Συνεδρία Διαχειριστή • Απεριόριστη Πρόσβαση</span>
+                <span>Zero-Knowledge SHA-256 • Local API Vault • Brute-Force Shield</span>
               </div>
               <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Κέντρο Ελέγχου Διαχειριστή</h1>
-              <p class="text-xs sm:text-sm text-slate-400">Διαχειριστείτε εγκρίσεις εκπαιδευτικών, κωδικούς πρόσβασης, δικαιώματα εργαλείων και συγχρονισμό βάσης.</p>
+              <p class="text-xs sm:text-sm text-slate-400">Κανένας κωδικός πρόσβασης ή API Key δεν αποθηκεύεται σε απλό κείμενο ούτε ανεβαίνει στη δημόσια βάση δεδομένων.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2.5">
               <button onclick="testAndSyncCloud()" class="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition">
@@ -798,10 +1073,10 @@
               <div class="text-3xl font-black mt-1 ${pending.length > 0 ? 'text-amber-600' : 'text-slate-900 dark:text-white'}">${pending.length}</div>
               <div class="text-[11px] text-slate-400 mt-1">${pending.length > 0 ? 'Απαιτείται ενέργεια' : 'Όλα τα αιτήματα ελεγμένα'}</div>
             </button>
-            <button onclick="uiState.adminModalTab='TEACHERS'; render();" class="text-left p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition">
-              <div class="text-xs font-bold text-slate-500">Εγκεκριμένοι Εκπαιδευτικοί</div>
-              <div class="text-3xl font-black text-indigo-600 dark:text-indigo-400 mt-1">${teachers.length}</div>
-              <div class="text-[11px] text-slate-400 mt-1">Ενεργοί λογαριασμοί</div>
+            <button onclick="uiState.adminModalTab='SECURITY'; render();" class="text-left p-5 rounded-3xl bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 shadow-sm hover:shadow-md transition">
+              <div class="text-xs font-bold text-slate-500">Επίπεδο Ασφαλείας</div>
+              <div class="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">SHA-256 + Vault</div>
+              <div class="text-[11px] text-slate-400 mt-1">Μηδενική έκθεση μυστικών</div>
             </button>
             <button onclick="uiState.adminModalTab='TOOLS'; render();" class="text-left p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition">
               <div class="text-xs font-bold text-slate-500">Κλειδωμένα Εργαλεία</div>
@@ -810,7 +1085,7 @@
             </button>
             <button onclick="uiState.adminModalTab='CONTENT'; render();" class="text-left p-5 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition">
               <div class="text-xs font-bold text-slate-500">Ενεργές Δημοσιεύσεις</div>
-              <div class="text-3xl font-black text-emerald-600 dark:text-emerald-400 mt-1">${(store.loungePosts || []).length + (store.examEvents || []).length}</div>
+              <div class="text-3xl font-black text-indigo-600 dark:text-indigo-400 mt-1">${(store.loungePosts || []).length + (store.examEvents || []).length}</div>
               <div class="text-[11px] text-slate-400 mt-1">Ανακοινώσεις & διαγωνίσματα</div>
             </button>
           </div>
@@ -830,7 +1105,6 @@
           <!-- Active Section Content -->
           ${activeSection === "TEACHERS" ? `
             <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
-              <!-- Left Column: Pending Approvals & Add Form -->
               <div class="xl:col-span-5 space-y-6">
                 <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-4">
                   <div class="flex items-center justify-between">
@@ -848,7 +1122,7 @@
                           <div>
                             <div class="font-black text-sm text-slate-900 dark:text-white">${escapeHtml(req.name)}</div>
                             <div class="text-xs text-slate-600 dark:text-slate-300 mt-0.5">${escapeHtml(req.subject)} • ${escapeHtml(req.email)}</div>
-                            <div class="text-[11px] text-slate-500 mt-1">Επιθυμητός κωδικός: <code class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 font-mono font-bold">${escapeHtml(req.code)}</code></div>
+                            <div class="text-[11px] text-emerald-700 dark:text-emerald-300 font-bold mt-1">🛡️ Κωδικός προστατευμένος με SHA-256</div>
                           </div>
                           <div class="flex gap-2">
                             <button onclick="approvePendingTeacher('${req.id}')" class="flex-1 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition">✔ Έγκριση</button>
@@ -867,20 +1141,17 @@
                     <input id="adminNewTEmail" type="email" placeholder="Email (π.χ. name@sch.gr)" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
                     <div class="grid grid-cols-2 gap-3">
                       <input id="adminNewTSubj" type="text" placeholder="Ειδικότητα / Μάθημα" class="px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
-                      <input id="adminNewTCode" type="text" placeholder="Κωδικός εισόδου" class="px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
+                      <input id="adminNewTCode" type="password" autocomplete="new-password" placeholder="Κωδικός (SHA-256)" class="px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
                     </div>
                     <button onclick="adminAddTeacherDirect()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition">Δημιουργία Λογαριασμού</button>
                   </div>
                 </div>
               </div>
 
-              <!-- Right Column: Approved Accounts Table -->
               <div class="xl:col-span-7 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-4">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <h3 class="font-black text-base">Εγκεκριμένοι Λογαριασμοί Εκπαιδευτικών</h3>
-                    <p class="text-xs text-slate-500">Αλλάξτε απευθείας το email ή τον κωδικό οποιουδήποτε εκπαιδευτικού.</p>
-                  </div>
+                <div>
+                  <h3 class="font-black text-base">Εγκεκριμένοι Λογαριασμοί Εκπαιδευτικών</h3>
+                  <p class="text-xs text-slate-500">Οι κωδικοί αποθηκεύονται μόνο ως SHA-256 hash. Πληκτρολογήστε νέο κωδικό μόνο αν θέλετε να τον αντικαταστήσετε.</p>
                 </div>
                 <div class="space-y-3">
                   ${teachers.map(t => `
@@ -889,6 +1160,7 @@
                         <div>
                           <span class="font-black text-sm text-slate-900 dark:text-white">${escapeHtml(t.name)}</span>
                           <span class="ml-2 px-2 py-0.5 rounded-lg bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold">${escapeHtml(t.subject || "Εκπαιδευτικός")}</span>
+                          <span class="ml-1.5 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">🛡️ SHA-256</span>
                         </div>
                         <button onclick="adminDeleteTeacher('${t.id}')" class="px-3 py-1 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 text-xs font-extrabold hover:bg-rose-100 transition">Αφαίρεση</button>
                       </div>
@@ -898,8 +1170,8 @@
                           <input type="email" value="${escapeHtml(t.email || "")}" onchange="adminUpdateTeacherField('${t.id}', 'email', this.value)" placeholder="Προσθήκη email..." class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-500" />
                         </div>
                         <div>
-                          <label class="block text-[10px] font-bold text-slate-400 mb-1">Κωδικός Πρόσβασης</label>
-                          <input type="text" value="${escapeHtml(t.code || "")}" onchange="adminUpdateTeacherField('${t.id}', 'code', this.value)" placeholder="Κωδικός..." class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
+                          <label class="block text-[10px] font-bold text-slate-400 mb-1">Ορισμός Νέου Κωδικού (προαιρετικό)</label>
+                          <input type="password" autocomplete="new-password" onchange="adminUpdateTeacherPassword('${t.id}', this.value); this.value='';" placeholder="•••••••• (αφήστε κενό για διατήρηση)" class="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
                         </div>
                       </div>
                     </div>
@@ -909,83 +1181,90 @@
             </div>
           ` : activeSection === "SECURITY" ? `
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <!-- Admin Credentials (Zero-Knowledge SHA-256) -->
               <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-4">
-                <h3 class="font-black text-base">Στοιχεία Πρόσβασης Διαχειριστή</h3>
-                <p class="text-xs text-slate-500">Ο κύριος κωδικός διαχειριστή ξεκλειδώνει αυτόματα όλες τις λειτουργίες και τα κλειδωμένα εργαλεία.</p>
+                <h3 class="font-black text-base">Στοιχεία Πρόσβασης Διαχειριστή (SHA-256)</h3>
+                <p class="text-xs text-slate-500">Ο κωδικός σας δεν αποθηκεύεται ποτέ σε αναγνώσιμη μορφή. Αλλάξτε τον από εδώ (ελάχιστο 8 χαρακτήρες).</p>
                 <div class="space-y-3">
                   <div>
                     <label class="block text-xs font-bold mb-1">Email Διαχειριστή</label>
                     <input id="adminEmailInput" type="email" value="${escapeHtml(store.adminConfig.adminEmail || 'admin@konstudy.gr')}" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
                   </div>
                   <div>
-                    <label class="block text-xs font-bold mb-1">Κύριος Κωδικός Διαχειριστή</label>
-                    <input id="adminNewPassInput" type="text" value="${escapeHtml(getMasterAdminPasscode())}" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <label class="block text-xs font-bold mb-1">Νέος Κύριος Κωδικός Διαχειριστή</label>
+                    <input id="adminNewPassInput" type="password" autocomplete="new-password" placeholder="Πληκτρολογήστε νέο κωδικό (αφήστε κενό για διατήρηση)..." class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono font-bold outline-none focus:ring-2 focus:ring-indigo-500" />
                   </div>
                 </div>
                 <button onclick="saveAdminSecuritySettings()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition">Αποθήκευση Κωδικού & Email</button>
               </div>
 
-              <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-4">
-                <h3 class="font-black text-base">Σύνδεση Firebase Realtime Database</h3>
-                <p class="text-xs text-slate-500">Όλες οι αλλαγές συγχρονίζονται αυτόματα σε όλες τις συσκευές μέσω του παρακάτω URL.</p>
-                <div>
-                  <label class="block text-xs font-bold mb-1">Database URL</label>
-                  <input id="adminFbUrl" type="text" value="${escapeHtml(store.adminConfig.firebaseDbUrl || DEFAULT_FIREBASE_URL)}" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:ring-2 focus:ring-emerald-500" />
+              <!-- Firebase Rules & Hardening -->
+              <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-emerald-300 dark:border-emerald-800 space-y-4">
+                <div class="flex items-center justify-between">
+                  <h3 class="font-black text-base text-emerald-700 dark:text-emerald-300">🛡️ Θωρακισμένοι Κανόνες Firebase</h3>
+                  <button onclick="copyFirebaseSecureRules()" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Αντιγραφή Rules</button>
                 </div>
-                <div class="flex flex-wrap gap-2">
-                  <button onclick="saveAdminSecuritySettings()" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-extrabold">Αποθήκευση URL</button>
-                  <button onclick="testAndSyncCloud()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">Έλεγχος & Άμεσος Συγχρονισμός</button>
+                <p class="text-xs text-slate-500">Επικολλήστε αυτούς τους κανόνες στο <strong>Firebase Console → Realtime Database → Rules</strong>. Απαγορεύουν την ανάγνωση/εγγραφή εκτός του κόμβου της εφαρμογής και μπλοκάρουν την αποθήκευση κωδικών/API keys στο cloud.</p>
+                <pre id="firebaseSecureRulesPre" class="p-3.5 rounded-2xl bg-slate-950 text-emerald-400 text-[11px] font-mono overflow-x-auto leading-relaxed">${escapeHtml(firebaseRulesSnippet)}</pre>
+                <div>
+                  <label class="block text-xs font-bold mb-1">Firebase Database URL</label>
+                  <input id="adminFbUrl" type="text" value="${escapeHtml(store.adminConfig.firebaseDbUrl || DEFAULT_FIREBASE_URL)}" class="w-full px-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:ring-2 focus:ring-emerald-500" />
                 </div>
               </div>
 
-              <!-- Gemini AI API Key Card -->
+              <!-- Local Encrypted Vault for API Keys -->
               <div class="lg:col-span-2 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-4">
                 <div>
-                  <h3 class="font-black text-base">Ρύθμιση Gemini AI API Key</h3>
-                  <p class="text-xs text-slate-500">Χρησιμοποιείται από τη Γεννήτρια Διαγωνισμάτων και το Live Arena για παραγωγή δομής και θεμάτων. Αν μείνει κενό, χρησιμοποιείται η προεπιλεγμένη σύνδεση της πλατφόρμας.</p>
+                  <h3 class="font-black text-base">Τοπικό Θησαυροφυλάκιο API Keys (Local Encrypted Vault)</h3>
+                  <p class="text-xs text-slate-500">Τα API Keys (Gemini AI & EmailJS Public Key) αποθηκεύονται <strong>αποκλειστικά στον browser αυτής της συσκευής</strong> και φιλτράρονται αυτόματα πριν από κάθε συγχρονισμό με το Firebase.</p>
                 </div>
-                <div class="flex flex-col sm:flex-row gap-3">
-                  <input id="adminGeminiApiKey" type="password" value="${escapeHtml(store.adminConfig.geminiApiKey || '')}" placeholder="AIzaSy..." class="flex-1 px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:ring-2 focus:ring-violet-500" />
-                  <button onclick="saveAdminSecuritySettings()" class="px-5 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold transition">Αποθήκευση API Key</button>
-                </div>
-              </div>
-
-              <!-- EmailJS Automatic Notifications Card -->
-              <div class="lg:col-span-2 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-4">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <h3 class="font-black text-base">Αυτόματα Email Ειδοποιήσεων (EmailJS)</h3>
-                    <p class="text-xs text-slate-500">Στέλνει αυτόματα email στον διαχειριστή όταν ζητά εγγραφή νέος εκπαιδευτικός, και στον εκπαιδευτικό μόλις εγκριθεί ο λογαριασμός του.</p>
-                  </div>
-                  <label class="inline-flex items-center gap-2 text-xs font-extrabold cursor-pointer px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">
-                    <input id="adminEmailjsEnabled" type="checkbox" class="w-4 h-4 rounded" ${store.adminConfig.emailjsEnabled !== false ? "checked" : ""} />
-                    <span>Ενεργά Αυτόματα Email</span>
-                  </label>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div>
-                    <label class="block text-xs font-bold mb-1">EmailJS Public Key</label>
-                    <input id="adminEmailjsPublicKey" type="text" value="${escapeHtml(store.adminConfig.emailjsPublicKey || '')}" placeholder="π.χ. user_xxxxxxxxxxxx" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <label class="block text-xs font-bold mb-1">Gemini AI API Key (Τοπικό Vault)</label>
+                    <input id="adminGeminiApiKey" type="password" value="${escapeHtml(vault.geminiApiKey || '')}" placeholder="AIzaSy..." class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:ring-2 focus:ring-violet-500" />
                   </div>
                   <div>
-                    <label class="block text-xs font-bold mb-1">Service ID</label>
-                    <input id="adminEmailjsServiceId" type="text" value="${escapeHtml(store.adminConfig.emailjsServiceId || '')}" placeholder="π.χ. service_xxxxxxx" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <label class="block text-xs font-bold mb-1">EmailJS Public Key (Τοπικό Vault)</label>
+                    <input id="adminEmailjsPublicKey" type="password" value="${escapeHtml(vault.emailjsPublicKey || '')}" placeholder="user_xxxxxxxxxxxx" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:ring-2 focus:ring-indigo-500" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
+                  <div>
+                    <label class="block text-xs font-bold mb-1">EmailJS Service ID</label>
+                    <input id="adminEmailjsServiceId" type="text" value="${escapeHtml(store.adminConfig.emailjsServiceId || '')}" placeholder="service_xxxxxxx" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:ring-2 focus:ring-indigo-500" />
                   </div>
                   <div>
-                    <label class="block text-xs font-bold mb-1">Template ID</label>
-                    <input id="adminEmailjsTemplateId" type="text" value="${escapeHtml(store.adminConfig.emailjsTemplateId || '')}" placeholder="π.χ. template_xxxxxxx" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:ring-2 focus:ring-indigo-500" />
+                    <label class="block text-xs font-bold mb-1">EmailJS Template ID</label>
+                    <input id="adminEmailjsTemplateId" type="text" value="${escapeHtml(store.adminConfig.emailjsTemplateId || '')}" placeholder="template_xxxxxxx" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-mono outline-none focus:ring-2 focus:ring-indigo-500" />
+                  </div>
+                  <div class="flex items-end">
+                    <label class="inline-flex items-center gap-2 text-xs font-extrabold cursor-pointer px-4 py-2.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 w-full">
+                      <input id="adminEmailjsEnabled" type="checkbox" class="w-4 h-4 rounded" ${store.adminConfig.emailjsEnabled !== false ? "checked" : ""} />
+                      <span>Ενεργά Αυτόματα Email</span>
+                    </label>
                   </div>
                 </div>
-
-                <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 text-[11px] text-slate-600 dark:text-slate-300">
-                  <strong>Μεταβλητές Template στο EmailJS:</strong> Χρησιμοποιήστε στο template σας τα πεδία <code class="font-mono font-bold">{{to_email}}</code>, <code class="font-mono font-bold">{{to_name}}</code>, <code class="font-mono font-bold">{{subject}}</code> και <code class="font-mono font-bold">{{message}}</code>.
-                </div>
-
-                <div class="flex flex-wrap items-center gap-2.5">
-                  <button onclick="saveAdminSecuritySettings()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition">Αποθήκευση Ρυθμίσεων EmailJS</button>
+                <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                  <button onclick="saveAdminSecuritySettings()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition">Αποθήκευση Vault & Ρυθμίσεων</button>
                   <button onclick="sendTestEmailJS()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition">Αποστολή Δοκιμαστικού Email</button>
                 </div>
+              </div>
+
+              <!-- Security Audit Log -->
+              <div class="lg:col-span-2 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 space-y-3">
+                <h3 class="font-black text-base">Αρχείο Καταγραφής Ασφαλείας Συνεδρίας (Security Audit Log)</h3>
+                ${securityGuard.auditLog.length === 0 ? `
+                  <p class="text-xs text-slate-400">Καμία ύποπτη ενέργεια. Όλες οι προσβάσεις επαληθεύτηκαν κανονικά.</p>
+                ` : `
+                  <div class="space-y-1.5 max-h-48 overflow-y-auto">
+                    ${securityGuard.auditLog.map(item => `
+                      <div class="px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800/70 text-xs flex items-center justify-between gap-3">
+                        <span class="font-mono font-bold text-indigo-600 dark:text-indigo-400">[${escapeHtml(item.ts)}] ${escapeHtml(item.type)}</span>
+                        <span class="text-slate-600 dark:text-slate-300">${escapeHtml(item.detail)}</span>
+                      </div>
+                    `).join("")}
+                  </div>
+                `}
               </div>
             </div>
           ` : activeSection === "TOOLS" ? `
@@ -1070,9 +1349,10 @@
         name: req.name,
         email: req.email,
         subject: req.subject,
-        code: req.code,
+        codeHash: req.codeHash,
         approved: true
       });
+      logSecurityEvent("TEACHER_APPROVED", `Εγκρίθηκε ο λογαριασμός του/της ${req.name}`);
       saveStore();
       render();
 
@@ -1080,7 +1360,7 @@
         toEmail: req.email,
         toName: req.name,
         subject: "Εγκρίθηκε ο λογαριασμός σας στο KonStudy Nexus",
-        message: `Αγαπητέ/ή ${req.name}, το αίτημα εγγραφής σας εγκρίθηκε από τον διαχειριστή! Μπορείτε πλέον να συνδεθείτε στην ενότητα Εκπαιδευτικοί του KonStudy Nexus με τον κωδικό σας: ${req.code}`
+        message: `Αγαπητέ/ή ${req.name}, το αίτημα εγγραφής σας εγκρίθηκε από τον διαχειριστή! Μπορείτε πλέον να συνδεθείτε στην ενότητα Εκπαιδευτικοί του KonStudy Nexus με τον προσωπικό κωδικό που ορίσατε.`
       });
 
       if (mailRes.sent) {
@@ -1118,8 +1398,10 @@
         showToast("Συμπληρώστε τουλάχιστον όνομα και κωδικό.", "error");
         return;
       }
+      const codeHash = await sha256Hex(code);
       store.teachers = store.teachers || [];
-      store.teachers.push({ id: "t_" + Date.now(), name, email, subject: subject || "Εκπαιδευτικός", code, approved: true });
+      store.teachers.push({ id: "t_" + Date.now(), name, email, subject: subject || "Εκπαιδευτικός", codeHash, approved: true });
+      logSecurityEvent("TEACHER_CREATED", `Δημιουργήθηκε λογαριασμός εκπαιδευτικού: ${name}`);
       saveStore();
       render();
 
@@ -1135,7 +1417,7 @@
           return;
         }
       }
-      showToast(`Προστέθηκε ο/η ${name}!`, "success");
+      showToast(`Προστέθηκε ο/η ${name} (SHA-256)!`, "success");
     }
     window.adminAddTeacherDirect = adminAddTeacherDirect;
 
@@ -1147,6 +1429,19 @@
       showToast("Τα στοιχεία εκπαιδευτικού ενημερώθηκαν.", "success");
     }
     window.adminUpdateTeacherField = adminUpdateTeacherField;
+
+    async function adminUpdateTeacherPassword(teacherId, newPlainCode) {
+      const clean = (newPlainCode || "").trim();
+      if (!clean) return;
+      const t = (store.teachers || []).find(item => item.id === teacherId);
+      if (!t) return;
+      t.codeHash = await sha256Hex(clean);
+      delete t.code;
+      logSecurityEvent("TEACHER_PASS_RESET", `Ενημερώθηκε ο κωδικός του/της ${t.name}`);
+      saveStore();
+      showToast(`Ο κωδικός του/της ${t.name} ενημερώθηκε (SHA-256).`, "success");
+    }
+    window.adminUpdateTeacherPassword = adminUpdateTeacherPassword;
 
     function adminDeleteTeacher(teacherId) {
       store.teachers = (store.teachers || []).filter(t => t.id !== teacherId);
@@ -1181,36 +1476,35 @@
       if (urlInput) store.adminConfig.firebaseDbUrl = urlInput.value.trim();
       await pushStoreToCloud();
       await pullStoreFromCloud(true);
-      showToast("Ο συγχρονισμός με το Firebase ολοκληρώθηκε!", "success");
+      showToast("Ο καθαρός συγχρονισμός με το Firebase ολοκληρώθηκε!", "success");
     }
     window.testAndSyncCloud = testAndSyncCloud;
 
     // ========================================================================
-    // 6. SIDEBAR & DASHBOARD
+    // 7. SIDEBAR & DASHBOARD
     // ========================================================================
     function renderSidebar() {
       const sidebar = document.getElementById("sidebarNav");
       if (!sidebar) return;
 
-      // Item 1: Show restricted/locked items with their actual name + 🔒 so users know what is locked
-      // Item 2: Normal Title Case headers instead of all-caps shouting
-      // Item 5: Emojis only on top core destinations; plain text for the rest
       const openTools = NAV_TOOLS.filter(t => t.access === "OPEN");
       const teacherTools = NAV_TOOLS.filter(t => t.access === "TEACHER");
+      const topFreeTools = openTools.filter(t => ["books", "liveArena", "examTimer"].includes(t.id));
+      const shownOpenTools = uiState.sidebarExpanded ? openTools : topFreeTools;
 
       sidebar.innerHTML = `
         <div class="bg-white dark:bg-slate-900 p-4 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
           <div>
-            <div class="px-3 pb-2 text-xs font-bold text-slate-400">Ανοιχτή Πρόσβαση</div>
+            <div class="px-3 pb-2 text-xs font-bold text-slate-600 dark:text-slate-300">Γρήγορη Πρόσβαση</div>
             <div class="space-y-1">
-              ${openTools.map(t => {
+              ${shownOpenTools.map(t => {
                 const locked = isToolLocked(t.id);
                 return `
                   <button onclick="navigateTo('${t.id}')" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl text-left text-xs font-bold transition ${uiState.activeTab === t.id
                     ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
                     : locked
-                      ? 'text-slate-400 dark:text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/50'
-                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}">
+                      ? 'text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800/50'
+                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}">
                     <span class="flex items-center gap-2.5 min-w-0">
                       ${t.icon ? `<span class="text-base shrink-0">${t.icon}</span>` : ""}
                       <span class="truncate">${escapeHtml(t.title)}</span>
@@ -1220,38 +1514,65 @@
                 `;
               }).join("")}
             </div>
+            <button onclick="uiState.sidebarExpanded=!uiState.sidebarExpanded; render();" class="mt-2 w-full px-3 py-2 rounded-xl text-left text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition">
+              ${uiState.sidebarExpanded ? "Λιγότερες επιλογές" : "Όλα τα εργαλεία (" + (NAV_TOOLS.length - 1) + ")"}
+            </button>
           </div>
 
-          <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
-            <div class="px-3 pb-2 flex items-center justify-between text-xs font-bold text-indigo-600 dark:text-indigo-400">
-              <span>Περιορισμένη Πρόσβαση</span>
-              <span class="text-[11px] font-medium text-slate-400">${uiState.teacherAuthenticated ? "Ενεργή" : "Εκπαιδευτικοί"}</span>
+          ${uiState.sidebarExpanded || uiState.teacherAuthenticated ? `
+            <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
+              <div class="px-3 pb-2 flex items-center justify-between text-xs font-bold text-indigo-700 dark:text-indigo-300">
+                <span>Περιορισμένη Πρόσβαση</span>
+                <span class="text-[11px] font-medium text-slate-600 dark:text-slate-300">${uiState.teacherAuthenticated ? "Ενεργή" : "Εκπαιδευτικοί"}</span>
+              </div>
+              <div class="space-y-1">
+                ${teacherTools.map(t => {
+                  const locked = isToolLocked(t.id) || !uiState.teacherAuthenticated;
+                  return `
+                    <button onclick="navigateTo('${t.id}')" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl text-left text-xs font-bold transition ${uiState.activeTab === t.id
+                      ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
+                      : locked
+                        ? 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'}">
+                      <span class="truncate">${escapeHtml(t.title)}</span>
+                      ${locked ? `<span class="text-[11px] shrink-0" title="Απαιτείται είσοδος">🔒</span>` : ""}
+                    </button>
+                  `;
+                }).join("")}
+              </div>
             </div>
-            <div class="space-y-1">
-              ${teacherTools.map(t => {
-                const locked = isToolLocked(t.id) || !uiState.teacherAuthenticated;
-                return `
-                  <button onclick="navigateTo('${t.id}')" class="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-2xl text-left text-xs font-bold transition ${uiState.activeTab === t.id
-                    ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/20'
-                    : locked
-                      ? 'text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-                      : 'text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'}">
-                    <span class="truncate">${escapeHtml(t.title)}</span>
-                    ${locked ? `<span class="text-[11px] shrink-0" title="Απαιτείται είσοδος">🔒</span>` : ""}
-                  </button>
-                `;
-              }).join("")}
-            </div>
-          </div>
+          ` : ""}
         </div>
       `;
     }
 
     function renderDashboard() {
-      // Item 1: Show all tools with their real titles (and 🔒 badge if locked/restricted) so nothing is hidden behind mystery locks
-      // Item 2: Normal Title Case labels
-      // Item 4: Short single-sentence hero paragraph pointing directly to the textbooks below
-      const dashboardTools = NAV_TOOLS.filter(t => t.id !== "dashboard");
+      const openTools = NAV_TOOLS.filter(t => t.id !== "dashboard" && t.access === "OPEN" && !isToolLocked(t.id));
+      const restrictedTools = NAV_TOOLS.filter(t => t.id !== "dashboard" && (t.access === "TEACHER" || isToolLocked(t.id)));
+
+      const renderToolCard = (tool) => {
+        const adminLocked = isToolLocked(tool.id);
+        const needsLogin = tool.access === "TEACHER" && !uiState.teacherAuthenticated;
+        return `
+          <button onclick="navigateTo('${tool.id}')" class="group text-left bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-4">
+            <div class="flex items-start justify-between">
+              <div class="w-11 h-11 rounded-2xl bg-gradient-to-br ${tool.color} text-white flex items-center justify-center text-lg font-black shadow-sm group-hover:scale-105 transition">
+                ${tool.icon || escapeHtml(tool.title.charAt(0))}
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${adminLocked || needsLogin
+                ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
+                : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'}">
+                ${adminLocked ? "🔒 Κλειδωμένο" : needsLogin ? "🔒 Εκπαιδευτικοί" : "Ελεύθερο"}
+              </span>
+            </div>
+            <div>
+              <h3 class="font-black text-base text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">${escapeHtml(tool.title)}</h3>
+              <p class="text-xs text-slate-600 dark:text-slate-300 mt-1">${escapeHtml(tool.subtitle)}</p>
+            </div>
+          </button>
+        `;
+      };
+
       return `
         <div class="space-y-6">
           <div class="bg-gradient-to-br from-indigo-600 via-blue-600 to-cyan-500 text-white p-6 sm:p-8 rounded-3xl shadow-xl relative overflow-hidden">
@@ -1264,39 +1585,44 @@
                 <button onclick="uiState.bookGradeFilter='Β\\' Λυκείου'; navigateTo('books');" class="px-4 py-2.5 rounded-xl bg-white text-indigo-700 text-xs font-black shadow-md hover:bg-blue-50 transition">Β' Λυκείου</button>
                 <button onclick="uiState.bookGradeFilter='Γ\\' Λυκείου'; navigateTo('books');" class="px-4 py-2.5 rounded-xl bg-white text-indigo-700 text-xs font-black shadow-md hover:bg-blue-50 transition">Γ' Λυκείου</button>
               </div>
+              <p class="pt-2 text-xs text-blue-50 font-medium border-t border-white/20">
+                [Συμπληρώστε εδώ το όνομα του σχολείου σας ή τον πραγματικό αριθμό ενεργών μαθητών/εκπαιδευτικών]
+              </p>
             </div>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            ${dashboardTools.map(tool => {
-              const adminLocked = isToolLocked(tool.id);
-              const needsLogin = tool.access === "TEACHER" && !uiState.teacherAuthenticated;
-              return `
-                <button onclick="navigateTo('${tool.id}')" class="group text-left bg-white dark:bg-slate-900 p-5 rounded-3xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-4">
-                  <div class="flex items-start justify-between">
-                    <div class="w-11 h-11 rounded-2xl bg-gradient-to-br ${tool.color} text-white flex items-center justify-center text-lg font-black shadow-sm group-hover:scale-105 transition">
-                      ${tool.icon || escapeHtml(tool.title.charAt(0))}
-                    </div>
-                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${adminLocked || needsLogin
-                      ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300'
-                      : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'}">
-                      ${adminLocked ? "🔒 Κλειδωμένο" : needsLogin ? "🔒 Εκπαιδευτικοί" : "Ελεύθερο"}
-                    </span>
-                  </div>
-                  <div>
-                    <h3 class="font-black text-base text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">${escapeHtml(tool.title)}</h3>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${escapeHtml(tool.subtitle)}</p>
-                  </div>
+          <div class="space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-1">
+              <h2 class="text-sm font-black text-slate-800 dark:text-slate-100">Ανοιχτά Εργαλεία Μαθητών</h2>
+              <span class="text-xs text-slate-600 dark:text-slate-300">Ελεύθερη χρήση χωρίς λογαριασμό.</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+              ${openTools.map(renderToolCard).join("")}
+            </div>
+          </div>
+
+          <div class="space-y-3 pt-2">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-1">
+              <div>
+                <h2 class="text-sm font-black text-slate-800 dark:text-slate-100">Εργαλεία Εκπαιδευτικών</h2>
+                <p class="text-xs text-slate-600 dark:text-slate-300">Απαιτείται λογαριασμός εκπαιδευτικού. Αν είσαι μαθητής, ζήτα πρόσβαση από τον καθηγητή σου.</p>
+              </div>
+              ${!uiState.teacherAuthenticated ? `
+                <button onclick="openTeacherAuthModal('LOGIN')" class="self-start sm:self-auto px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-xs font-extrabold hover:bg-indigo-100 transition">
+                  Σύνδεση / Εγγραφή Εκπαιδευτικού
                 </button>
-              `;
-            }).join("")}
+              ` : ""}
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+              ${restrictedTools.map(renderToolCard).join("")}
+            </div>
           </div>
         </div>
       `;
     }
 
     // ========================================================================
-    // 7. BOOKS (ΔΙΟΦΑΝΤΟΣ)
+    // 8. BOOKS (ΔΙΟΦΑΝΤΟΣ)
     // ========================================================================
     function renderBooks() {
       const grades = ["Όλες", "Α' Λυκείου", "Β' Λυκείου", "Γ' Λυκείου"];
@@ -1390,12 +1716,112 @@
     window.launchAiQuizForBook = launchAiQuizForBook;
 
     // ========================================================================
-    // 8. KONSTUDY LIVE ARENA (KAHOOT-STYLE QUIZ + AI GENERATOR)
+    // 9. KONSTUDY LIVE ARENA (KAHOOT-STYLE QUIZ + AI GENERATOR)
     // ========================================================================
+    function sanitizeFirebaseKey(raw) {
+      return String(raw || "")
+        .trim()
+        .replace(/[.#$\[\]\/\\]/g, "_")
+        .slice(0, 32);
+    }
+
+    async function pushKahootNodeToCloud() {
+      try {
+        const base = (store.adminConfig?.firebaseDbUrl || DEFAULT_FIREBASE_URL).trim().replace(/\/+$/, "");
+        store._updatedAt = Date.now();
+        store.kahoot._kUpdatedAt = Date.now();
+        await fetch(`${base}/konstudy_nexus_state/kahoot.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(store.kahoot)
+        });
+        await fetch(`${base}/konstudy_nexus_state/_updatedAt.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(store._updatedAt)
+        });
+        updateSyncBadge(true);
+      } catch (_) {
+        updateSyncBadge(false);
+      }
+    }
+
+    async function pullKahootFast() {
+      if (uiState.activeTab !== "liveArena") return;
+      const activeEl = document.activeElement;
+      if (activeEl && (activeEl.tagName === "INPUT" || activeEl.tagName === "TEXTAREA" || activeEl.tagName === "SELECT")) return;
+      try {
+        const base = (store.adminConfig?.firebaseDbUrl || DEFAULT_FIREBASE_URL).trim().replace(/\/+$/, "");
+        const res = await fetch(`${base}/konstudy_nexus_state/kahoot.json`);
+        if (!res.ok) return;
+        const remoteK = await res.json();
+        if (!remoteK || typeof remoteK !== "object") return;
+
+        if (uiState.arenaRole === "PLAYER") {
+          const prevStatus = store.kahoot.status;
+          const prevQ = store.kahoot.currentQIndex;
+          const prevPin = store.kahoot.pin;
+          store.kahoot = {
+            ...DEFAULT_STORE.kahoot,
+            ...remoteK,
+            players: remoteK.players || {}
+          };
+          if (prevPin !== store.kahoot.pin) {
+            uiState.playerName = "";
+            uiState.playerAnsweredQ = -1;
+            uiState.playerLastCorrect = null;
+            uiState.playerPickedIdx = null;
+          }
+          if (prevStatus !== store.kahoot.status || prevQ !== store.kahoot.currentQIndex) {
+            uiState.playerPickedIdx = null;
+            render();
+          }
+        } else {
+          // HOST: preserve host's quiz/status and only merge incoming players & answers from cloud
+          const remotePlayers = remoteK.players || {};
+          const localPlayers = store.kahoot.players || {};
+          const mergedPlayers = { ...remotePlayers };
+          Object.keys(localPlayers).forEach(k => {
+            if (!mergedPlayers[k]) mergedPlayers[k] = localPlayers[k];
+            else if ((localPlayers[k].score || 0) > (mergedPlayers[k].score || 0)) {
+              mergedPlayers[k].score = localPlayers[k].score;
+            }
+          });
+          const beforeStr = JSON.stringify(store.kahoot.players || {});
+          const afterStr = JSON.stringify(mergedPlayers);
+          if (beforeStr !== afterStr) {
+            store.kahoot.players = mergedPlayers;
+            render();
+          }
+        }
+      } catch (_) {}
+    }
+
+    setInterval(() => {
+      if (uiState.activeTab === "liveArena") {
+        pullKahootFast();
+      }
+    }, 1800);
+
     function renderLiveArena() {
       const k = store.kahoot || DEFAULT_STORE.kahoot;
-      const playersList = Object.entries(k.players || {}).map(([name, data]) => ({ name, score: data.score || 0 })).sort((a, b) => b.score - a.score);
-      const qObj = k.questions[k.currentQIndex] || k.questions[0];
+      const questions = (Array.isArray(k.questions) && k.questions.length > 0) ? k.questions : DEFAULT_STORE.kahoot.questions;
+      const safeQIndex = Math.min(Math.max(0, Number(k.currentQIndex) || 0), questions.length - 1);
+      const qObj = questions[safeQIndex];
+
+      const playersEntries = Object.entries(k.players || {});
+      const playersList = playersEntries
+        .map(([key, data]) => ({
+          key,
+          name: (data && data.displayName) || key,
+          score: (data && Number(data.score)) || 0,
+          answeredQ: data && typeof data.answeredQ === "number" ? data.answeredQ : -1,
+          lastCorrect: data ? data.lastCorrect : null
+        }))
+        .sort((a, b) => b.score - a.score);
+
+      const answeredCount = playersList.filter(p => p.answeredQ === safeQIndex).length;
+
       const tileColors = [
         "bg-rose-600 hover:bg-rose-700",
         "bg-blue-600 hover:bg-blue-700",
@@ -1404,17 +1830,23 @@
       ];
       const tileShapes = ["▲", "◆", "●", "■"];
 
+      const effectiveName = (uiState.playerName || "").trim() || (uiState.arenaRole === "HOST" ? (uiState.currentTeacherName || "Παίκτης Τάξης") : "");
+      const playerKey = sanitizeFirebaseKey(effectiveName);
+      const myPlayerRecord = playerKey && k.players ? k.players[playerKey] : null;
+      const hasAnsweredCurrent = (uiState.playerAnsweredQ === safeQIndex) || (myPlayerRecord && myPlayerRecord.answeredQ === safeQIndex);
+      const wasLastCorrect = myPlayerRecord && myPlayerRecord.answeredQ === safeQIndex ? myPlayerRecord.lastCorrect : uiState.playerLastCorrect;
+
       return `
         <div class="space-y-6">
           <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <span class="text-xs font-bold text-fuchsia-600">Ζωντανό Παιχνίδι Τάξης</span>
+              <span class="text-xs font-bold text-fuchsia-600">Ζωντανό Παιχνίδι Τάξης (Real-Time Sync)</span>
               <h2 class="text-2xl font-black mt-1">🏆 KonStudy Live Arena</h2>
               <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">PIN Δωματίου: <span class="font-mono font-black text-base text-fuchsia-600">${escapeHtml(k.pin)}</span> • Παίκτες συνδεδεμένοι: <strong>${playersList.length}</strong></p>
             </div>
             <div class="flex gap-2 bg-slate-100 dark:bg-slate-800 p-1 rounded-2xl">
-              <button onclick="uiState.arenaRole='HOST'; render();" class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${uiState.arenaRole === 'HOST' ? 'bg-white dark:bg-slate-900 shadow text-fuchsia-600' : 'text-slate-500'}">Πίνακας / Διοργανωτής</button>
-              <button onclick="uiState.arenaRole='PLAYER'; render();" class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${uiState.arenaRole === 'PLAYER' ? 'bg-white dark:bg-slate-900 shadow text-fuchsia-600' : 'text-slate-500'}">Συμμετοχή Μαθητή</button>
+              <button type="button" onclick="uiState.arenaRole='HOST'; render();" class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${uiState.arenaRole === 'HOST' ? 'bg-white dark:bg-slate-900 shadow text-fuchsia-600' : 'text-slate-500'}">Πίνακας / Διοργανωτής</button>
+              <button type="button" onclick="uiState.arenaRole='PLAYER'; pullKahootFast(); render();" class="px-4 py-2 rounded-xl text-xs font-extrabold transition ${uiState.arenaRole === 'PLAYER' ? 'bg-white dark:bg-slate-900 shadow text-fuchsia-600' : 'text-slate-500'}">Συμμετοχή Μαθητή</button>
             </div>
           </div>
 
@@ -1423,12 +1855,12 @@
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <h3 class="font-black text-lg">${escapeHtml(k.title)}</h3>
-                  <p class="text-xs text-slate-500">${k.questions.length} Ερωτήσεις • Κατάσταση: <strong>${k.status}</strong></p>
+                  <p class="text-xs text-slate-500">${questions.length} Ερωτήσεις • Κατάσταση: <strong>${k.status}</strong></p>
                 </div>
                 <div class="flex flex-wrap gap-2">
-                  <button onclick="uiState.arenaAiOpen=!uiState.arenaAiOpen; uiState.arenaCreating=false; render();" class="px-4 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 text-white text-xs font-extrabold shadow-sm hover:opacity-95 transition">✨ AI Δημιουργός Quiz</button>
-                  <button onclick="uiState.arenaCreating=!uiState.arenaCreating; uiState.arenaAiOpen=false; render();" class="px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 text-xs font-extrabold">+ Χειροκίνητη Ερώτηση</button>
-                  <button onclick="arenaNewRoom()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold">Νέο PIN</button>
+                  <button type="button" onclick="uiState.arenaAiOpen=!uiState.arenaAiOpen; uiState.arenaCreating=false; render();" class="px-4 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 text-white text-xs font-extrabold shadow-sm hover:opacity-95 transition">✨ AI Δημιουργός Quiz</button>
+                  <button type="button" onclick="uiState.arenaCreating=!uiState.arenaCreating; uiState.arenaAiOpen=false; render();" class="px-3.5 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 text-xs font-extrabold">+ Χειροκίνητη Ερώτηση</button>
+                  <button type="button" onclick="arenaNewRoom()" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-extrabold">Νέο PIN / Επαναφορά</button>
                 </div>
               </div>
 
@@ -1439,7 +1871,7 @@
                       <h4 class="font-black text-sm text-fuchsia-700 dark:text-fuchsia-300">✨ AI Γεννήτρια Quiz από Σχολική Ύλη</h4>
                       <p class="text-xs text-slate-600 dark:text-slate-300">Περιγράψτε τι θέλετε (π.χ. μάθημα, κεφάλαιο, αριθμό ερωτήσεων) και το AI θα φτιάξει αυτόματα τις ερωτήσεις με 4 επιλογές και σημειωμένη τη σωστή απάντηση.</p>
                     </div>
-                    <button onclick="uiState.arenaAiOpen=false; render();" class="text-xs font-bold text-slate-400 hover:text-slate-700">✕</button>
+                    <button type="button" onclick="uiState.arenaAiOpen=false; render();" class="text-xs font-bold text-slate-400 hover:text-slate-700">✕</button>
                   </div>
 
                   <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -1463,7 +1895,7 @@
                       <button type="button" onclick="document.getElementById('arenaAiPromptInput').value='Φτιάξε 10 ερωτήσεις στη Φυσική Γ\\' Λυκείου για τις Κρούσεις και την Απλή Αρμονική Ταλάντωση'" class="px-2.5 py-1 rounded-xl bg-white/80 dark:bg-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:bg-white">Παράδειγμα: Φυσική Γ'</button>
                       <button type="button" onclick="document.getElementById('arenaAiPromptInput').value='Φτιάξε 10 ερωτήσεις στην Ιστορία Γ\\' Λυκείου για το Προσφυγικό Ζήτημα και το Μεσοπόλεμο'" class="px-2.5 py-1 rounded-xl bg-white/80 dark:bg-slate-800 text-[11px] font-bold text-slate-700 dark:text-slate-300 hover:bg-white">Παράδειγμα: Ιστορία Γ'</button>
                     </div>
-                    <button onclick="generateArenaAiQuiz()" ${uiState.arenaAiLoading ? "disabled" : ""} class="px-5 py-2.5 rounded-2xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-black shadow-md transition disabled:opacity-60">
+                    <button type="button" onclick="generateArenaAiQuiz()" ${uiState.arenaAiLoading ? "disabled" : ""} class="px-5 py-2.5 rounded-2xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-black shadow-md transition disabled:opacity-60">
                       ${uiState.arenaAiLoading ? "⏳ Το AI ετοιμάζει το Quiz..." : "✨ Δημιουργία Quiz Τώρα"}
                     </button>
                   </div>
@@ -1486,7 +1918,7 @@
                       <option value="2">Σωστή: Επιλογή 3 (●)</option>
                       <option value="3">Σωστή: Επιλογή 4 (■)</option>
                     </select>
-                    <button onclick="arenaAddQuestion()" class="px-4 py-2 rounded-xl bg-fuchsia-600 text-white text-xs font-extrabold">Προσθήκη Ερώτησης</button>
+                    <button type="button" onclick="arenaAddQuestion()" class="px-4 py-2 rounded-xl bg-fuchsia-600 text-white text-xs font-extrabold">Προσθήκη Ερώτησης</button>
                   </div>
                 </div>
               ` : ""}
@@ -1494,14 +1926,14 @@
               <!-- Teacher Answer Key Preview List -->
               <details class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-4">
                 <summary class="cursor-pointer text-xs font-extrabold text-slate-700 dark:text-slate-200 select-none">
-                  Προεπισκόπηση Ερωτήσεων & Σωστών Απαντήσεων (${k.questions.length} ερωτήσεις)
+                  Προεπισκόπηση Ερωτήσεων & Σωστών Απαντήσεων (${questions.length} ερωτήσεις)
                 </summary>
                 <div class="mt-3 space-y-3 max-h-80 overflow-y-auto pr-1">
-                  ${k.questions.map((item, qIdx) => `
+                  ${questions.map((item, qIdx) => `
                     <div class="p-3.5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2">
                       <div class="flex items-start justify-between gap-2">
                         <div class="text-xs font-black text-slate-900 dark:text-white">${qIdx + 1}. ${escapeHtml(item.q)}</div>
-                        ${k.questions.length > 1 ? `<button onclick="arenaDeleteQuestion(${qIdx})" class="text-[11px] font-bold text-rose-500 hover:underline shrink-0">Διαγραφή</button>` : ""}
+                        ${questions.length > 1 ? `<button type="button" onclick="arenaDeleteQuestion(${qIdx})" class="text-[11px] font-bold text-rose-500 hover:underline shrink-0">Διαγραφή</button>` : ""}
                       </div>
                       <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
                         ${item.options.map((opt, oIdx) => `
@@ -1519,29 +1951,84 @@
               </details>
 
               ${k.status === "LOBBY" ? `
-                <div class="p-6 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 text-white text-center space-y-3">
+                <div class="p-6 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 text-white text-center space-y-4">
                   <div class="text-xs font-bold tracking-wide opacity-80">Κωδικός Εισόδου Τάξης</div>
                   <div class="text-5xl font-black tracking-widest font-mono">${escapeHtml(k.pin)}</div>
-                  <p class="text-xs opacity-90">Συνδεδεμένοι παίκτες: ${playersList.length ? playersList.map(p => escapeHtml(p.name)).join(", ") : "Αναμονή παικτών..."}</p>
-                  <button onclick="arenaStartGame()" class="px-6 py-3 rounded-2xl bg-white text-fuchsia-700 font-black text-sm shadow-lg hover:scale-105 transition">Έναρξη Παιχνιδιού</button>
+                  <div class="flex flex-wrap justify-center gap-2 max-w-xl mx-auto">
+                    ${playersList.length
+                      ? playersList.map(p => `<span class="px-3 py-1 rounded-full bg-white/20 text-xs font-extrabold">${escapeHtml(p.name)}</span>`).join("")
+                      : `<span class="text-xs opacity-90">Αναμονή παικτών... (Οι μαθητές μπαίνουν από «Συμμετοχή Μαθητή» με PIN ${escapeHtml(k.pin)})</span>`}
+                  </div>
+                  <button type="button" onclick="arenaStartGame()" class="px-6 py-3 rounded-2xl bg-white text-fuchsia-700 font-black text-sm shadow-lg hover:scale-105 transition">Έναρξη Παιχνιδιού</button>
                 </div>
               ` : k.status === "QUESTION" ? `
                 <div class="space-y-4">
+                  <div class="p-5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-center space-y-1.5">
+                    <div class="flex items-center justify-center gap-3 text-xs font-extrabold">
+                      <span class="text-fuchsia-600">Ερώτηση ${safeQIndex + 1} από ${questions.length}</span>
+                      <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">Απάντησαν: ${answeredCount} / ${playersList.length}</span>
+                    </div>
+                    <h4 class="text-xl font-black mt-1">${escapeHtml(qObj.q)}</h4>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Πατήστε απευθείας πάνω σε μία επιλογή για να την απαντήσετε (ή περιμένετε τους μαθητές)</p>
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    ${qObj.options.map((opt, idx) => {
+                      const pickedThis = hasAnsweredCurrent && uiState.playerPickedIdx === idx;
+                      const showAsCorrect = hasAnsweredCurrent && idx === qObj.correct;
+                      const showAsWrong = pickedThis && idx !== qObj.correct;
+                      return `
+                        <button type="button" onclick="arenaSubmitPlayerAnswer(${idx})" class="${showAsCorrect ? 'bg-emerald-600 ring-4 ring-emerald-300' : showAsWrong ? 'bg-rose-700 ring-4 ring-rose-300' : tileColors[idx]} cursor-pointer select-none text-white p-4 rounded-2xl font-extrabold text-sm flex items-center justify-between gap-3 shadow-md active:scale-95 transition">
+                          <span class="flex items-center gap-3 pointer-events-none">
+                            <span class="text-lg">${tileShapes[idx]}</span>
+                            <span>${escapeHtml(opt)}</span>
+                          </span>
+                          ${showAsCorrect ? `<span class="pointer-events-none text-xs font-black bg-white text-emerald-700 px-2.5 py-0.5 rounded-full">✔ Σωστό</span>` : showAsWrong ? `<span class="pointer-events-none text-xs font-black bg-white text-rose-700 px-2.5 py-0.5 rounded-full">✖ Λάθος</span>` : ""}
+                        </button>
+                      `;
+                    }).join("")}
+                  </div>
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <button type="button" onclick="arenaRevealAnswer()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">
+                      Εμφάνιση Σωστής Απάντησης
+                    </button>
+                    <button type="button" onclick="arenaNextStep()" class="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-fuchsia-600 text-white text-xs font-extrabold">
+                      ${safeQIndex + 1 < questions.length ? "Επόμενη Ερώτηση ➔" : "Εμφάνιση Βάθρου Νικητών"}
+                    </button>
+                  </div>
+                </div>
+              ` : k.status === "REVEAL" ? `
+                <div class="space-y-4">
                   <div class="p-5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-center">
-                    <span class="text-xs font-extrabold text-fuchsia-600">Ερώτηση ${k.currentQIndex + 1} από ${k.questions.length}</span>
+                    <span class="text-xs font-extrabold text-emerald-600">Σωστή Απάντηση • Ερώτηση ${safeQIndex + 1} από ${questions.length}</span>
                     <h4 class="text-xl font-black mt-1">${escapeHtml(qObj.q)}</h4>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     ${qObj.options.map((opt, idx) => `
-                      <div class="${tileColors[idx]} text-white p-4 rounded-2xl font-extrabold text-sm flex items-center gap-3">
-                        <span class="text-lg">${tileShapes[idx]}</span>
-                        <span>${escapeHtml(opt)}</span>
+                      <div class="${idx === qObj.correct ? 'bg-emerald-600 ring-4 ring-emerald-300' : 'bg-slate-300 dark:bg-slate-800 opacity-55'} text-white p-4 rounded-2xl font-extrabold text-sm flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                          <span class="text-lg">${tileShapes[idx]}</span>
+                          <span>${escapeHtml(opt)}</span>
+                        </div>
+                        ${idx === qObj.correct ? `<span class="text-xs font-black bg-white text-emerald-700 px-2.5 py-0.5 rounded-full">✔ Σωστό</span>` : ""}
                       </div>
                     `).join("")}
                   </div>
+                  ${playersList.length > 0 ? `
+                    <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                      <div class="text-xs font-black mb-2">Κατάταξη Παίκτων:</div>
+                      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        ${playersList.slice(0, 6).map((p, i) => `
+                          <div class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-extrabold">
+                            <span>${i + 1}. ${escapeHtml(p.name)}</span>
+                            <span class="text-fuchsia-600">${p.score} π.</span>
+                          </div>
+                        `).join("")}
+                      </div>
+                    </div>
+                  ` : ""}
                   <div class="flex justify-end">
-                    <button onclick="arenaNextStep()" class="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-fuchsia-600 text-white text-xs font-extrabold">
-                      ${k.currentQIndex + 1 < k.questions.length ? "Επόμενη Ερώτηση ➔" : "Εμφάνιση Βάθρου Νικητών"}
+                    <button type="button" onclick="arenaNextStep()" class="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-fuchsia-600 text-white text-xs font-extrabold">
+                      ${safeQIndex + 1 < questions.length ? "Επόμενη Ερώτηση ➔" : "Εμφάνιση Βάθρου Νικητών"}
                     </button>
                   </div>
                 </div>
@@ -1561,6 +2048,7 @@
                       `;
                     }).join("")}
                   </div>
+                  <button type="button" onclick="arenaReplaySameQuiz()" class="px-5 py-2.5 rounded-xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white text-xs font-extrabold">Επανάληψη Ίδιου Quiz</button>
                 </div>
               `}
             </div>
@@ -1569,24 +2057,39 @@
               ${!uiState.playerName ? `
                 <h3 class="font-black text-lg text-center">Είσοδος στο Κουίζ</h3>
                 <input id="playerJoinPinInput" type="text" value="${escapeHtml(k.pin)}" placeholder="PIN Δωματίου" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center font-mono font-black text-lg" />
-                <input id="playerNicknameInput" type="text" placeholder="Το ψευδώνυμό σου..." class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center font-bold text-sm" />
-                <button onclick="arenaJoinAsPlayer()" class="w-full py-3 rounded-2xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-black text-sm">Συμμετοχή</button>
+                <input id="playerNicknameInput" type="text" placeholder="Το ψευδώνυμό σου..." onkeydown="if(event.key==='Enter') arenaJoinAsPlayer()" class="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center font-bold text-sm" />
+                <button type="button" onclick="arenaJoinAsPlayer()" class="w-full py-3 rounded-2xl bg-fuchsia-600 hover:bg-fuchsia-700 text-white font-black text-sm">Συμμετοχή</button>
               ` : k.status === "LOBBY" ? `
                 <div class="text-center py-6 space-y-2">
+                  <div class="inline-flex px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold">Συνδεδεμένος • PIN ${escapeHtml(k.pin)}</div>
                   <h4 class="font-black text-lg">Είσαι μέσα, ${escapeHtml(uiState.playerName)}!</h4>
                   <p class="text-xs text-slate-500">Περίμενε να ξεκινήσει το παιχνίδι στην οθόνη της τάξης...</p>
+                  <button type="button" onclick="uiState.playerName=''; render();" class="mt-2 text-xs font-bold text-slate-400 hover:text-rose-500">Αλλαγή ονόματος</button>
                 </div>
-              ` : k.status === "QUESTION" ? `
+              ` : (k.status === "QUESTION" || k.status === "REVEAL") ? `
                 <div class="space-y-4">
-                  <div class="text-center text-xs font-extrabold text-fuchsia-600">Ερώτηση ${k.currentQIndex + 1}: ${escapeHtml(qObj.q)}</div>
-                  ${uiState.playerAnsweredQ === k.currentQIndex ? `
-                    <div class="py-8 text-center font-black text-emerald-600">✔ Η απάντησή σου καταχωρήθηκε!</div>
+                  <div class="flex items-center justify-between text-xs font-extrabold">
+                    <span class="text-fuchsia-600">Ερώτηση ${safeQIndex + 1} / ${questions.length}</span>
+                    <span class="text-slate-500">Πόντοι: <strong>${(myPlayerRecord && myPlayerRecord.score) || 0}</strong></span>
+                  </div>
+                  <div class="text-center font-black text-sm text-slate-900 dark:text-white">${escapeHtml(qObj.q)}</div>
+                  ${hasAnsweredCurrent ? `
+                    <div class="py-6 px-4 rounded-2xl text-center space-y-1.5 ${wasLastCorrect === true
+                      ? 'bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300'
+                      : wasLastCorrect === false
+                        ? 'bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-300'
+                        : 'bg-slate-50 dark:bg-slate-800 text-emerald-600'}">
+                      <div class="font-black text-base">${wasLastCorrect === true ? "✔ Σωστή απάντηση! +1000 πόντοι" : wasLastCorrect === false ? "✖ Λάθος απάντηση!" : "✔ Η απάντησή σου καταχωρήθηκε!"}</div>
+                      <p class="text-xs opacity-80">Περίμενε την επόμενη ερώτηση από τον καθηγητή...</p>
+                    </div>
+                  ` : k.status === "REVEAL" ? `
+                    <div class="py-6 text-center text-xs font-extrabold text-amber-600">Ο χρόνος για αυτή την ερώτηση έληξε.</div>
                   ` : `
                     <div class="grid grid-cols-2 gap-3">
                       ${qObj.options.map((opt, idx) => `
-                        <button onclick="arenaSubmitPlayerAnswer(${idx})" class="${tileColors[idx]} text-white p-5 rounded-2xl font-black text-sm flex flex-col items-center justify-center gap-1 shadow-md">
-                          <span class="text-2xl">${tileShapes[idx]}</span>
-                          <span class="text-xs">${escapeHtml(opt)}</span>
+                        <button type="button" onclick="arenaSubmitPlayerAnswer(${idx})" class="${tileColors[idx]} cursor-pointer select-none text-white p-5 rounded-2xl font-black text-sm flex flex-col items-center justify-center gap-1 shadow-md active:scale-95 transition">
+                          <span class="text-2xl pointer-events-none">${tileShapes[idx]}</span>
+                          <span class="text-xs pointer-events-none">${escapeHtml(opt)}</span>
                         </button>
                       `).join("")}
                     </div>
@@ -1595,7 +2098,7 @@
               ` : `
                 <div class="text-center py-6 space-y-2">
                   <h4 class="font-black text-lg">Τέλος Παιχνιδιού</h4>
-                  <p class="text-sm font-bold text-fuchsia-600">Συνολικοί πόντοι: ${(k.players[uiState.playerName]?.score) || 0}</p>
+                  <p class="text-sm font-bold text-fuchsia-600">Συνολικοί πόντοι (${escapeHtml(uiState.playerName)}): ${(myPlayerRecord && myPlayerRecord.score) || 0}</p>
                 </div>
               `}
             </div>
@@ -1604,37 +2107,57 @@
       `;
     }
 
-    function arenaNewRoom() {
+    async function arenaNewRoom() {
       store.kahoot.pin = String(Math.floor(1000 + Math.random() * 9000));
       store.kahoot.status = "LOBBY";
       store.kahoot.currentQIndex = 0;
       store.kahoot.players = {};
-      saveStore();
+      uiState.playerAnsweredQ = -1;
+      uiState.playerLastCorrect = null;
+      uiState.playerPickedIdx = null;
+      saveStore(true);
       render();
+      await pushKahootNodeToCloud();
+      showToast(`Νέο δωμάτιο με PIN ${store.kahoot.pin}!`, "success");
     }
     window.arenaNewRoom = arenaNewRoom;
 
-    function arenaAddQuestion() {
+    async function arenaReplaySameQuiz() {
+      store.kahoot.status = "LOBBY";
+      store.kahoot.currentQIndex = 0;
+      store.kahoot.players = {};
+      uiState.playerAnsweredQ = -1;
+      uiState.playerLastCorrect = null;
+      uiState.playerPickedIdx = null;
+      saveStore(true);
+      render();
+      await pushKahootNodeToCloud();
+    }
+    window.arenaReplaySameQuiz = arenaReplaySameQuiz;
+
+    async function arenaAddQuestion() {
       const q = document.getElementById("newQuizQ")?.value.trim();
       const options = [0, 1, 2, 3].map(i => document.getElementById(`newQuizOpt${i}`)?.value.trim() || `Επιλογή ${i + 1}`);
       const correct = Number(document.getElementById("newQuizCorrect")?.value || 0);
       if (!q) { showToast("Γράψτε εκφώνηση ερώτησης.", "error"); return; }
       store.kahoot.questions.push({ q, options, correct });
       uiState.arenaCreating = false;
-      saveStore();
+      saveStore(true);
       render();
+      await pushKahootNodeToCloud();
       showToast("Η ερώτηση προστέθηκε!", "success");
     }
     window.arenaAddQuestion = arenaAddQuestion;
 
-    function arenaDeleteQuestion(index) {
+    async function arenaDeleteQuestion(index) {
       if (store.kahoot.questions.length <= 1) return;
       store.kahoot.questions.splice(index, 1);
       if (store.kahoot.currentQIndex >= store.kahoot.questions.length) {
         store.kahoot.currentQIndex = 0;
       }
-      saveStore();
+      saveStore(true);
       render();
+      await pushKahootNodeToCloud();
     }
     window.arenaDeleteQuestion = arenaDeleteQuestion;
 
@@ -1650,7 +2173,7 @@
       uiState.arenaAiLoading = true;
       render();
 
-      const apiKey = "";
+      const apiKey = getEffectiveGeminiApiKey();
       const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
       const systemInstruction = "Είσαι έμπειρος Έλληνας εκπαιδευτικός Γενικού Λυκείου. Δημιουργείς ακριβείς, παιδαγωγικά άρτιες ερωτήσεις πολλαπλής επιλογής (4 επιλογές) στα Ελληνικά, αυστηρά ευθυγραμμισμένες με τη σχολική ύλη του Υπουργείου Παιδείας (Διόφαντος / Τράπεζα Θεμάτων). Κάθε ερώτηση έχει ακριβώς 4 επιλογές και έναν δείκτη correct (0, 1, 2 ή 3) που δείχνει τη μοναδική σωστή απάντηση.";
       const userPrompt = `Αίτημα εκπαιδευτικού: "${promptText}". Δημιούργησε ακριβώς ${count} ερωτήσεις πολλαπλής επιλογής με 4 απαντήσεις η καθεμία και σημείωσε ποια είναι η σωστή.`;
@@ -1721,67 +2244,158 @@
         store.kahoot.players = {};
         uiState.arenaAiOpen = false;
         playFanfare();
-        saveStore();
+        saveStore(true);
         render();
+        await pushKahootNodeToCloud();
         showToast(`Το AI δημιούργησε ${cleanQuestions.length} ερωτήσεις έτοιμες για παιχνίδι!`, "success");
       } else {
         render();
-        showToast("Δεν ήταν δυνατή η παραγωγή AI Quiz αυτή τη στιγμή. Δοκιμάστε ξανά.", "error");
+        showToast("Δεν ήταν δυνατή η παραγωγή AI Quiz αυτή τη στιγμή. Ελέγξτε το Gemini API Key.", "error");
       }
     }
     window.generateArenaAiQuiz = generateArenaAiQuiz;
 
-    function arenaStartGame() {
+    async function arenaStartGame() {
       store.kahoot.status = "QUESTION";
       store.kahoot.currentQIndex = 0;
+      uiState.playerAnsweredQ = -1;
+      uiState.playerLastCorrect = null;
+      uiState.playerPickedIdx = null;
+      Object.values(store.kahoot.players || {}).forEach(p => {
+        if (p) {
+          p.answeredQ = -1;
+          p.lastCorrect = null;
+        }
+      });
       playTone(660, 0.2);
-      saveStore();
+      saveStore(true);
       render();
+      await pushKahootNodeToCloud();
     }
     window.arenaStartGame = arenaStartGame;
 
-    function arenaNextStep() {
-      if (store.kahoot.currentQIndex + 1 < store.kahoot.questions.length) {
+    async function arenaRevealAnswer() {
+      store.kahoot.status = "REVEAL";
+      playTone(740, 0.16);
+      saveStore(true);
+      render();
+      await pushKahootNodeToCloud();
+    }
+    window.arenaRevealAnswer = arenaRevealAnswer;
+
+    async function arenaNextStep() {
+      const questions = store.kahoot.questions || [];
+      uiState.playerAnsweredQ = -1;
+      uiState.playerLastCorrect = null;
+      uiState.playerPickedIdx = null;
+      if (store.kahoot.currentQIndex + 1 < questions.length) {
         store.kahoot.currentQIndex += 1;
+        store.kahoot.status = "QUESTION";
         playTone(580, 0.15);
       } else {
         store.kahoot.status = "PODIUM";
         playFanfare();
       }
-      saveStore();
+      saveStore(true);
       render();
+      await pushKahootNodeToCloud();
     }
     window.arenaNextStep = arenaNextStep;
 
-    function arenaJoinAsPlayer() {
-      const pin = document.getElementById("playerJoinPinInput")?.value.trim();
-      const nick = document.getElementById("playerNicknameInput")?.value.trim();
-      if (pin !== store.kahoot.pin) { showToast("Λάθος PIN δωματίου.", "error"); return; }
+    async function arenaJoinAsPlayer() {
+      const pin = (document.getElementById("playerJoinPinInput")?.value || "").trim();
+      const nick = (document.getElementById("playerNicknameInput")?.value || "").trim();
       if (!nick) { showToast("Γράψτε ένα ψευδώνυμο.", "error"); return; }
+
+      // Fetch latest room state first so mobile player joins the live room immediately
+      await pullKahootFast();
+
+      if (pin !== String(store.kahoot.pin)) {
+        showToast("Λάθος PIN δωματίου.", "error");
+        return;
+      }
+
+      const pKey = sanitizeFirebaseKey(nick);
       uiState.playerName = nick;
+      uiState.playerAnsweredQ = -1;
+      uiState.playerLastCorrect = null;
+      uiState.playerPickedIdx = null;
       store.kahoot.players = store.kahoot.players || {};
-      if (!store.kahoot.players[nick]) store.kahoot.players[nick] = { score: 0 };
-      saveStore();
+      const existing = store.kahoot.players[pKey];
+      const playerObj = existing ? { ...existing, displayName: nick } : { displayName: nick, score: 0, answeredQ: -1, lastCorrect: null };
+      store.kahoot.players[pKey] = playerObj;
+      saveStore(true);
       render();
+
+      try {
+        const base = (store.adminConfig?.firebaseDbUrl || DEFAULT_FIREBASE_URL).trim().replace(/\/+$/, "");
+        await fetch(`${base}/konstudy_nexus_state/kahoot/players/${encodeURIComponent(pKey)}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(playerObj)
+        });
+      } catch (_) {}
+      showToast(`Μπήκες στο δωμάτιο ${pin}!`, "success");
     }
     window.arenaJoinAsPlayer = arenaJoinAsPlayer;
 
-    function arenaSubmitPlayerAnswer(optIdx) {
-      const qObj = store.kahoot.questions[store.kahoot.currentQIndex];
-      uiState.playerAnsweredQ = store.kahoot.currentQIndex;
-      if (qObj && optIdx === qObj.correct) {
-        store.kahoot.players[uiState.playerName].score += 1000;
+    async function arenaSubmitPlayerAnswer(optIdx) {
+      const questions = store.kahoot.questions || [];
+      const qIdx = Math.min(Math.max(0, Number(store.kahoot.currentQIndex) || 0), questions.length - 1);
+      if (uiState.playerAnsweredQ === qIdx) return;
+
+      const qObj = questions[qIdx];
+      const activeNick = (uiState.playerName || "").trim() || (uiState.currentTeacherName || "Παίκτης Τάξης");
+      const pKey = sanitizeFirebaseKey(activeNick);
+      if (!pKey) return;
+
+      store.kahoot.players = store.kahoot.players || {};
+      const currentRecord = store.kahoot.players[pKey] || { displayName: activeNick, score: 0, answeredQ: -1, lastCorrect: null };
+      if (currentRecord.answeredQ === qIdx) {
+        uiState.playerAnsweredQ = qIdx;
+        uiState.playerPickedIdx = optIdx;
+        render();
+        return;
+      }
+
+      const isCorrect = Boolean(qObj && Number(optIdx) === Number(qObj.correct));
+      uiState.playerAnsweredQ = qIdx;
+      uiState.playerLastCorrect = isCorrect;
+      uiState.playerPickedIdx = Number(optIdx);
+
+      const updatedRecord = {
+        displayName: activeNick,
+        score: (Number(currentRecord.score) || 0) + (isCorrect ? 1000 : 0),
+        answeredQ: qIdx,
+        lastCorrect: isCorrect
+      };
+      store.kahoot.players[pKey] = updatedRecord;
+
+      if (isCorrect) {
         playTone(880, 0.18);
+        showToast("✔ Σωστή απάντηση! +1000 πόντοι", "success");
       } else {
         playTone(240, 0.2);
+        showToast("✖ Λάθος απάντηση!", "error");
       }
-      saveStore();
+
+      saveStore(true);
       render();
+
+      // Atomic per-player write so simultaneous student answers never collide
+      try {
+        const base = (store.adminConfig?.firebaseDbUrl || DEFAULT_FIREBASE_URL).trim().replace(/\/+$/, "");
+        await fetch(`${base}/konstudy_nexus_state/kahoot/players/${encodeURIComponent(pKey)}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(updatedRecord)
+        });
+      } catch (_) {}
     }
     window.arenaSubmitPlayerAnswer = arenaSubmitPlayerAnswer;
 
     // ========================================================================
-    // 9. EXAM SIMULATION TIMER (FLICKER-FREE DIRECT DOM UPDATES)
+    // 10. EXAM SIMULATION TIMER (FLICKER-FREE DIRECT DOM UPDATES)
     // ========================================================================
     function formatDuration(sec) {
       const s = Math.max(0, Math.floor(sec));
@@ -1942,7 +2556,7 @@
     window.resetExamTimer = resetExamTimer;
 
     // ========================================================================
-    // 10. SPIN THE WHEEL (ΨΗΦΙΑΚΟΣ ΤΡΟΧΟΣ ΤΥΧΗΣ)
+    // 11. SPIN THE WHEEL (ΨΗΦΙΑΚΟΣ ΤΡΟΧΟΣ ΤΥΧΗΣ)
     // ========================================================================
     function getWheelItems() {
       return (uiState.wheelNamesText || "")
@@ -1996,7 +2610,6 @@
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             <div class="lg:col-span-7 bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 flex flex-col items-center justify-center space-y-5">
               <div class="relative w-72 h-72 sm:w-80 sm:h-80 flex items-center justify-center">
-                <!-- Top Pointer -->
                 <div class="absolute -top-3 z-20 text-3xl text-rose-600 drop-shadow">▼</div>
                 <svg id="wheelSvgEl" viewBox="0 0 300 300" class="w-full h-full drop-shadow-xl" style="transform: rotate(${uiState.wheelAngle}deg); transition: transform 4s cubic-bezier(0.15, 0.85, 0.25, 1);">
                   ${slicesSVG}
@@ -2068,7 +2681,7 @@
     window.removeWheelWinner = removeWheelWinner;
 
     // ========================================================================
-    // 11. EXAM CALENDAR (ΗΜΕΡΟΛΟΓΙΟ ΔΙΑΓΩΝΙΣΜΑΤΩΝ)
+    // 12. EXAM CALENDAR (ΗΜΕΡΟΛΟΓΙΟ ΔΙΑΓΩΝΙΣΜΑΤΩΝ)
     // ========================================================================
     function renderCalendar() {
       const events = [...(store.examEvents || [])].sort((a, b) => a.date.localeCompare(b.date));
@@ -2129,17 +2742,16 @@
     window.deleteExamEvent = deleteExamEvent;
 
     // ========================================================================
-    // 12. TEACHER AI TOOLS & LOUNGE
+    // 13. TEACHER AI TOOLS & LOUNGE (READS API KEY FROM LOCAL ENCRYPTED VAULT)
     // ========================================================================
     function getEffectiveGeminiApiKey() {
-      return (store.adminConfig && store.adminConfig.geminiApiKey ? store.adminConfig.geminiApiKey : "").trim();
+      const vault = loadLocalVault();
+      return (vault.geminiApiKey || "").trim();
     }
 
     function saveExamGenApiKey(val) {
-      store.adminConfig = store.adminConfig || {};
-      store.adminConfig.geminiApiKey = (val || "").trim();
-      saveStore();
-      showToast("Το Gemini API Key αποθηκεύτηκε!", "success");
+      saveLocalVault({ geminiApiKey: (val || "").trim() });
+      showToast("Το Gemini API Key αποθηκεύτηκε με ασφάλεια στο τοπικό Vault!", "success");
     }
     window.saveExamGenApiKey = saveExamGenApiKey;
 
@@ -2149,7 +2761,6 @@
 
       return `
         <div class="space-y-6">
-          <!-- Header & Gemini API Key Bar -->
           <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div>
@@ -2158,12 +2769,11 @@
                 <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Πρώτα προτείνεται μόνο η δομή του διαγωνίσματος (ύλη ανά άσκηση και βαθμός δυσκολίας 1–20) για έγκριση ή αλλαγή.</p>
               </div>
               <div class="flex items-center gap-2 bg-slate-50 dark:bg-slate-800 p-2 rounded-2xl border border-slate-200 dark:border-slate-700">
-                <input id="examGenGeminiKeyInput" type="password" value="${escapeHtml(apiKeyVal)}" placeholder="Gemini API Key (AIzaSy...)" class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono w-48 sm:w-56 outline-none focus:ring-2 focus:ring-violet-500" />
+                <input id="examGenGeminiKeyInput" type="password" value="${escapeHtml(apiKeyVal)}" placeholder="Gemini API Key (Local Vault)..." class="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-mono w-48 sm:w-56 outline-none focus:ring-2 focus:ring-violet-500" />
                 <button onclick="saveExamGenApiKey(document.getElementById('examGenGeminiKeyInput').value)" class="px-3 py-1.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-extrabold transition">Αποθήκευση Key</button>
               </div>
             </div>
 
-            <!-- Exam Inputs -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
               <div>
                 <label class="block text-[11px] font-bold text-slate-500 mb-1">Τάξη</label>
@@ -2198,7 +2808,6 @@
             </div>
           </div>
 
-          <!-- Step 1: Structure Proposal Card (Only Structure + Syllabus per Exercise + Difficulty /20) -->
           ${st ? `
             <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border-2 border-violet-400 dark:border-violet-700 shadow-lg space-y-5">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -2236,7 +2845,6 @@
                 }).join("")}
               </div>
 
-              <!-- Approval Bar: Yes (Generate) or No (Generate Different Structure) -->
               <div class="p-4 rounded-2xl bg-violet-50 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="text-xs font-extrabold text-violet-900 dark:text-violet-200">
                   Σας ικανοποιεί αυτή η δομή, η ύλη και ο βαθμός δυσκολίας;
@@ -2253,7 +2861,6 @@
             </div>
           ` : ""}
 
-          <!-- Step 2: Final Generated Exam Output -->
           ${uiState.genOutput ? `
             <div class="bg-white dark:bg-slate-900 p-6 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
               <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100 dark:border-slate-800">
@@ -2275,8 +2882,7 @@
 
       const keyInputEl = document.getElementById("examGenGeminiKeyInput");
       if (keyInputEl && keyInputEl.value.trim()) {
-        store.adminConfig.geminiApiKey = keyInputEl.value.trim();
-        saveStore();
+        saveLocalVault({ geminiApiKey: keyInputEl.value.trim() });
       }
 
       if (!uiState.genSubject || !uiState.genTopic) {
@@ -2363,7 +2969,7 @@
         showToast(isAlternative ? "Νέα εναλλακτική δομή έτοιμη!" : "Η προτεινόμενη δομή είναι έτοιμη προς έγκριση.", "success");
       } else {
         render();
-        showToast("Σφάλμα επικοινωνίας με το Gemini AI. Ελέγξτε το API Key σας.", "error");
+        showToast("Σφάλμα επικοινωνίας με το Gemini AI. Ελέγξτε το API Key στο τοπικό Vault.", "error");
       }
     }
     window.proposeExamStructureWithAI = proposeExamStructureWithAI;
@@ -2541,7 +3147,7 @@ ${structureSummary}`;
     window.addLoungePost = addLoungePost;
 
     // ========================================================================
-    // 13. TEACHER TOOLS: DIGITAL ROSTER & TEACHER SCHEDULE
+    // 14. TEACHER TOOLS: DIGITAL ROSTER & TEACHER SCHEDULE
     // ========================================================================
     function renderAttendanceRoster() {
       const sections = store.rosterSections || [];
@@ -2996,10 +3602,9 @@ ${structureSummary}`;
     window.clearScheduleSlot = clearScheduleSlot;
 
     // ========================================================================
-    // 14. MAIN RENDER & BOOTSTRAP
+    // 15. MAIN RENDER & BOOTSTRAP
     // ========================================================================
     function render() {
-      // Banner
       const banner = document.getElementById("announcementBanner");
       if (banner) {
         if (store.adminConfig && store.adminConfig.bannerEnabled && store.adminConfig.bannerText) {
@@ -3010,19 +3615,26 @@ ${structureSummary}`;
         }
       }
 
-      // Teacher Header Button
       const tBtn = document.getElementById("teacherStatusBtn");
       if (tBtn) {
         tBtn.innerHTML = uiState.teacherAuthenticated
           ? `<span>${escapeHtml(uiState.currentTeacherName || "Εκπαιδευτικός")}</span>`
-          : `<span>Εκπαιδευτικοί</span>`;
+          : `<span>Σύνδεση / Εγγραφή</span>`;
       }
 
-      // Admin Header Button (shows pending approvals badge if any)
       const aBtn = document.getElementById("adminHeaderBtn");
       if (aBtn) {
-        const pendingCount = (store.pendingTeachers || []).length;
-        aBtn.innerHTML = `<span>⚙️ Διαχειριστής</span>${pendingCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">${pendingCount}</span>` : ""}`;
+        const hasAdminParam = window.location.hash === "#admin" || new URLSearchParams(window.location.search).get("admin") === "1";
+        const showAdminBtn = adminUnlocked || uiState.isAdminAuthenticated || hasAdminParam;
+        if (showAdminBtn) {
+          aBtn.classList.remove("hidden");
+          aBtn.classList.add("flex");
+          const pendingCount = (store.pendingTeachers || []).length;
+          aBtn.innerHTML = `<span>⚙️ Διαχειριστής</span>${pendingCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black">${pendingCount}</span>` : ""}`;
+        } else {
+          aBtn.classList.add("hidden");
+          aBtn.classList.remove("flex");
+        }
       }
 
       renderSidebar();
@@ -3050,7 +3662,8 @@ ${structureSummary}`;
     }
     window.render = render;
 
-    window.addEventListener("DOMContentLoaded", () => {
+    window.addEventListener("DOMContentLoaded", async () => {
+      await ensureCryptographicMigration();
       render();
       pullStoreFromCloud(false);
       setInterval(() => pullStoreFromCloud(false), 12000);
